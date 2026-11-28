@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChatWidgetMock, SlackThreadMock } from "@/app/components/mockups";
 import { primaryCta, secondaryCta } from "@/app/components/styles";
+import { PRODUCT_DEFINITION } from "@/lib/site-config";
 
 export default function HeroSection() {
   return (
@@ -27,6 +28,8 @@ export default function HeroSection() {
             A lightweight chat widget for your site. Every conversation lands in a Slack thread,
             <br className="hidden md:inline" /> and an AI agent answers from your knowledge base until you step in.
           </p>
+          {/* Plain-text definition for search and AI engines; same wording as the JSON-LD and llms.txt. */}
+          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground">{PRODUCT_DEFINITION}</p>
         </div>
 
         <div className="flex flex-col items-center gap-3 sm:flex-row">

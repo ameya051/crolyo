@@ -33,6 +33,8 @@ export const FEATURES = [
   "One script tag, 2-minute setup",
   "Under 100KB widget, no Lighthouse hit",
   "Native Next.js support",
+  "AI agent that answers from your knowledge base and hands off to Slack (coming soon)",
+  "Knowledge base from URLs, files and text (coming soon)",
 ];
 
 export type FaqItem = {
