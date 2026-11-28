@@ -20,7 +20,7 @@ function buildLlmsTxt(): string {
     "",
     `> ${PRODUCT_DEFINITION}`,
     "",
-    "Crolyo routes visitor messages into Slack. Teams reply from a Slack thread (desktop or mobile) and the reply is delivered back to the visitor in real time. Built for indie hackers and early-stage founders who want fast support and sales conversations without a helpdesk.",
+    "Teams use Crolyo to answer website visitors in seconds without adopting a helpdesk. Every conversation shows up in Slack, replies from desktop or mobile reach the visitor in real time, and nothing slips through while the team is busy. Built for indie hackers and early-stage founders who want fast support and sales conversations.",
     "",
     "Key facts:",
     "",

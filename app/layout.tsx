@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE_DESCRIPTION } from "@/lib/site-config";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
@@ -20,14 +21,12 @@ export const metadata: Metadata = {
     default: "Crolyo: Slack-native live chat for your website",
     template: "%s | Crolyo",
   },
-  description:
-    "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+  description: SITE_DESCRIPTION,
   openGraph: {
     type: "website",
     siteName: "Crolyo",
     title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    description: SITE_DESCRIPTION,
     images: [
       {
         url: "/opengraph-image.png",
@@ -40,8 +39,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    description: SITE_DESCRIPTION,
     images: ["/opengraph-image.png"],
   },
 };
