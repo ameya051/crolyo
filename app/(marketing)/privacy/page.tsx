@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { LegalPageLayout } from "@/app/(marketing)/_legal/LegalPageLayout";
 import { privacySections, PRIVACY_EFFECTIVE_DATE } from "./content";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
   description:
     "How Crolyo collects, uses, and protects your data. A plain-English summary of our privacy practices for site owners and their visitors.",
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

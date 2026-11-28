@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import HeroSection from "@/app/components/HeroSection";
 import FeatureStrip from "@/app/components/FeatureStrip";
 import FactsRow from "@/app/components/FactsRow";
@@ -14,10 +15,15 @@ import {
 } from "@/app/components/mockups";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
+import { JsonLd } from "@/components/json-ld";
+import { organizationSchema, pageMetadata, softwareApplicationSchema } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({ path: "/" });
 
 export default function Home() {
   return (
     <>
+      <JsonLd data={{ "@graph": [organizationSchema, softwareApplicationSchema] }} />
       <SiteHeader />
       <main className="flex flex-1 flex-col">
         <HeroSection />

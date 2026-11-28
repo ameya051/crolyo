@@ -6,7 +6,7 @@ const columns = [
   {
     title: "Product",
     links: [
-      { label: "Docs", href: "/docs" },
+      { label: "Pricing", href: "/pricing" },
       { label: "Sign up", href: "/signup" },
       { label: "Log in", href: "/signin" },
     ],
@@ -20,7 +20,7 @@ const columns = [
     links: [
       { label: "Terms", href: "/terms" },
       { label: "Privacy", href: "/privacy" },
-      { label: "Trust Centre", href: "/trust" },
+      { label: "Refunds", href: "/refund" },
     ],
   },
 ];

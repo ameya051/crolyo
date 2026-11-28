@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { LegalPageLayout } from "@/app/(marketing)/_legal/LegalPageLayout";
 import { refundSections, REFUND_EFFECTIVE_DATE } from "./content";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Refund & Cancellation Policy",
   description:
     "How Crolyo's free trial, cancellations, and refunds work.",
-};
+  path: "/refund",
+});
 
 export default function RefundPage() {
   return (

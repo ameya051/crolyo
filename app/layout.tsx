@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
@@ -12,33 +13,30 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://crolyo.ameyashr.in"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Crolyo - Slack-Native Live Chat for Your Website",
-    template: "%s — Crolyo",
+    default: DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+  description: DEFAULT_DESCRIPTION,
   openGraph: {
     type: "website",
-    siteName: "Crolyo",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     images: [
       {
         url: "/opengraph-image.png",
         width: 1200,
         height: 630,
-        alt: "Crolyo — Slack-native live chat for your website",
+        alt: "Crolyo, Slack-native live chat for your website",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     images: ["/opengraph-image.png"],
   },
 };

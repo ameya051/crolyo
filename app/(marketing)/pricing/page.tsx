@@ -3,6 +3,8 @@ import Link from "next/link";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
 import { buttonVariants } from "@/components/ui/button";
+import { JsonLd } from "@/components/json-ld";
+import { organizationSchema, pageMetadata, softwareApplicationSchema } from "@/lib/seo";
 
 // TODO: once dodo-billing merges, import PLANS and PLAN_NAME from @/lib/billing/plans instead.
 const PLAN_NAME = "Crolyo";
@@ -12,11 +14,11 @@ const PLANS: Record<BillingInterval, { label: string; price: string; period: str
   annual: { label: "Annual", price: "$80", period: "year", note: "2 months free" },
 };
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Pricing",
-  description:
-    "One simple plan. $8/month or $80/year, with a 14-day free trial and no card required.",
-};
+  description: "One simple plan. $8/month or $80/year, with a 14-day free trial and no card required.",
+  path: "/pricing",
+});
 
 const FEATURES = [
   "Unlimited conversations, replied to from Slack",
@@ -53,9 +55,19 @@ const FAQ = [
 
 const INTERVALS: BillingInterval[] = ["monthly", "annual"];
 
+const faqSchema = {
+  "@type": "FAQPage",
+  mainEntity: FAQ.map((item) => ({
+    "@type": "Question",
+    name: item.q,
+    acceptedAnswer: { "@type": "Answer", text: item.a },
+  })),
+};
+
 export default function PricingPage() {
   return (
     <>
+      <JsonLd data={{ "@graph": [organizationSchema, softwareApplicationSchema, faqSchema] }} />
       <SiteHeader />
       <main className="flex flex-col">
         <section className="pt-28 sm:pt-36 pb-12 sm:pb-16">

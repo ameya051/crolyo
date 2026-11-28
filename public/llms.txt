@@ -1,19 +1,26 @@
 # Crolyo
 
-> Crolyo is a lightweight live chat widget for websites that routes visitor messages into Slack. Teams reply from a Slack thread (desktop or mobile) and the reply is delivered back to the visitor in real time. Built for indie hackers and early-stage founders who want fast support and sales conversations without a helpdesk.
+> Crolyo is a lightweight live chat widget for websites that opens every visitor conversation as a Slack thread. Your team replies in the thread, from Slack desktop or mobile, and the reply reaches the visitor in real time. Built for indie hackers and early-stage founders who want fast support and sales conversations without a helpdesk.
 
-Key facts:
+## How it works
 
-- Setup: add one script tag before the closing `</body>` tag, then connect a Slack channel to the site. Takes about 2 minutes.
+- Widget: one script tag adds a small chat widget to any page. Visitors don't need an account.
+- Slack threads: each conversation opens a thread in the Slack channel you pick. Reply in the thread and the visitor sees it.
+- Mobile: no extra app. Answer from the Slack app on your phone.
+- Setup: copy the script tag from your dashboard and paste it before the closing `</body>` tag, then authorize your Slack workspace and pick a channel. Takes about 2 minutes.
+- Coming soon, AI agent: add your docs and FAQs as a knowledge base, and an optional AI agent will answer visitor questions from them, handing off to Slack when it's unsure. Off unless you opt in.
+
+## Key facts
+
 - Widget payload is under 100KB, so it won't hurt Lighthouse scores.
 - Works on any website, with native Next.js support.
-- Pricing: 14-day free trial (no card required), then $8/month or $80/year (2 months free). Payments are processed by Dodo Payments as Merchant of Record.
-- Cancel anytime; access continues until the end of the paid period. Payments are non-refundable except for billing errors or where required by law.
+- Pricing: one plan. 14-day free trial (no card required), then $8/month or $80/year (2 months free). Prices in USD. Payments are processed by Dodo Payments as Merchant of Record.
+- Cancel anytime from Settings in the dashboard; access continues until the end of the paid period. Payments are non-refundable except for billing errors or where required by law.
 
 ## Pages
 
 - [Home](https://crolyo.ameyashr.in/): Product overview and features
-- [Pricing](https://crolyo.ameyashr.in/pricing): Plans, free trial, and billing FAQ
+- [Pricing](https://crolyo.ameyashr.in/pricing): Plan, free trial, and billing FAQ
 - [Sign up](https://crolyo.ameyashr.in/signup): Create an account and start the free trial
 
 ## Policies
