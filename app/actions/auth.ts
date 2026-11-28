@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { hasRecentRecoverySession } from "@/lib/auth/recovery";
 import {
   signInSchema,
   signUpSchema,
@@ -106,9 +107,8 @@ export async function requestPasswordReset(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(
-    validated.data.email
-  );
+  // The reset email carries a 6-digit code ({{ .Token }}), not a link.
+  const { error } = await supabase.auth.resetPasswordForEmail(validated.data.email);
 
   if (error) {
     logger.warn("auth.password_reset_request.failed", { errorCode: error.code });
@@ -124,7 +124,7 @@ export async function requestPasswordReset(
   return { success: true };
 }
 
-export async function resetPassword(
+export async function resetPasswordWithCode(
   data: ResetPasswordValues
 ): Promise<AuthActionResult> {
   logger.info("auth.password_reset.started");
@@ -134,18 +134,27 @@ export async function resetPassword(
     return { error: "Please check your input and try again." };
   }
 
+  const { email, code, password } = validated.data;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    logger.warn("auth.password_reset.no_session");
-    return { error: "Your reset link has expired. Please request a new one." };
+
+  // The code works once. If an earlier submit from this browser already used it
+  // and then failed at updateUser, the recovery session it created still counts.
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    email,
+    token: code,
+    type: "recovery",
+  });
+  if (verifyError) {
+    logger.warn("auth.password_reset.code_invalid", { errorCode: verifyError.code });
+    if (!(await hasRecentRecoverySession(supabase, email))) {
+      if (verifyError.code === "over_request_rate_limit") {
+        return { error: "Too many attempts. Please wait a few minutes and try again." };
+      }
+      return { error: "That code is invalid or has expired. Check the email or send a new code." };
+    }
   }
 
-  const { error } = await supabase.auth.updateUser({
-    password: validated.data.password,
-  });
+  const { error } = await supabase.auth.updateUser({ password });
 
   if (error) {
     logger.warn("auth.password_reset.failed", { errorCode: error.code });
