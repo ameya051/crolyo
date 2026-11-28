@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { LegalSection } from "@/app/(marketing)/_legal/LegalPageLayout";
-import { CONTACT_EMAIL } from "@/app/(marketing)/_legal/contact";
+import { CONTACT_EMAIL } from "@/lib/site-config";
 
 const EFFECTIVE_DATE = "Last updated: November 1, 2026";
 
