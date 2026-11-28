@@ -20,6 +20,15 @@ Key facts:
 - [Pricing](https://crolyo.ameyashr.in/pricing): Plans, free trial, and billing FAQ
 - [Sign up](https://crolyo.ameyashr.in/signup): Create an account and start the free trial
 
+## Docs
+
+- [Docs overview](https://crolyo.ameyashr.in/docs): What Crolyo is and how to get started
+- [Install the widget](https://crolyo.ameyashr.in/docs/install): Add the script tag before the closing body tag and allow your domains
+- [Install in Next.js](https://crolyo.ameyashr.in/docs/nextjs): Add the widget with next/script (App Router and Pages Router)
+- [Connect Slack](https://crolyo.ameyashr.in/docs/slack): Connect a workspace, pick a channel, and reply from Slack threads
+- [Knowledge base](https://crolyo.ameyashr.in/docs/knowledge-base): Add web pages, files and text, and how re-sync works (coming soon)
+- [AI agent and hand-off](https://crolyo.ameyashr.in/docs/ai-handoff): How the AI agent answers and when it hands off to Slack (coming soon)
+
 ## Policies
 
 - [Terms of Service](https://crolyo.ameyashr.in/terms)

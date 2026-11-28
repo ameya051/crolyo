@@ -23,6 +23,9 @@ export function SiteHeader() {
           <span className="text-lg font-semibold tracking-tight text-foreground">Crolyo</span>
         </Link>
         <nav className="hidden items-center gap-1 sm:flex">
+          <Link href="/docs" className={navLink}>
+            Docs
+          </Link>
           <Link href="/pricing" className={navLink}>
             Pricing
           </Link>
@@ -37,6 +40,9 @@ export function SiteHeader() {
             <span className="sr-only">Toggle menu</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[200px]">
+            <DropdownMenuItem>
+              <Link href="/docs" className="w-full cursor-pointer">Docs</Link>
+            </DropdownMenuItem>
             <DropdownMenuItem>
               <Link href="/pricing" className="w-full cursor-pointer">Pricing</Link>
             </DropdownMenuItem>
