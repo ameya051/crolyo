@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SITE_DESCRIPTION } from "@/lib/site-config";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site-config";
 
 // Used for both headings and body text. Variable font, weights 100–1000.
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
@@ -13,14 +13,14 @@ export const metadata: Metadata = {
   // without its own canonical (auth, dashboard, 404s) would point at "/".
   // Each public page sets alternates.canonical itself.
   title: {
-    default: "Crolyo: Slack-native live chat for your website",
+    default: SITE_TITLE,
     template: "%s | Crolyo",
   },
   description: SITE_DESCRIPTION,
   openGraph: {
     type: "website",
     siteName: "Crolyo",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: [
       {
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: ["/opengraph-image.png"],
   },

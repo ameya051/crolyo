@@ -15,7 +15,7 @@ import type { Site } from "@/lib/types";
 
 const MAX_INSTRUCTIONS = 2000;
 
-export function AgentSettingsCard({ site, readySourceCount }: { site: Site; readySourceCount: number }) {
+export function AgentSettingsCard({ site, readySourceCount }: { site: Site; readySourceCount: number | null }) {
   // Local state on purpose: refreshing the sites provider would remount the tabs.
   const [enabled, setEnabled] = useState(site.aiAgentEnabled);
   const [instructions, setInstructions] = useState(site.aiAgentInstructions);

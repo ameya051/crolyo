@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { listKnowledgeConflicts, listKnowledgeSources } from "@/app/actions/knowledge";
 import { AgentSettingsCard } from "@/components/dashboard/knowledge/agent-settings-card";
@@ -25,6 +24,10 @@ export function TabKnowledge({ site }: { site: Site }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Polls and post-change refreshes can overlap; only the newest request's
+  // response is applied, so an older poll can't bring back a deleted source.
+  const latestRequest = useRef(0);
+
   const apply = useCallback((results: Awaited<ReturnType<typeof fetchKnowledge>>) => {
     const [sourcesResult, conflictsResult] = results;
     if (!sourcesResult.ok) {
@@ -37,19 +40,38 @@ export function TabKnowledge({ site }: { site: Site }) {
     setIsLoading(false);
   }, []);
 
+  const fail = useCallback(() => {
+    setLoadError("Could not load knowledge sources.");
+    setIsLoading(false);
+  }, []);
+
+  // Never rejects: failures become loadError so the tab can't hang on its skeleton.
   const load = useCallback(async () => {
-    apply(await fetchKnowledge(site.id));
-  }, [apply, site.id]);
+    const request = ++latestRequest.current;
+    try {
+      const results = await fetchKnowledge(site.id);
+      if (request === latestRequest.current) apply(results);
+    } catch {
+      if (request === latestRequest.current) fail();
+    }
+  }, [apply, fail, site.id]);
 
   useEffect(() => {
-    let active = true;
-    fetchKnowledge(site.id).then((results) => {
-      if (active) apply(results);
-    });
+    const requests = latestRequest;
+    const request = ++requests.current;
+    fetchKnowledge(site.id).then(
+      (results) => {
+        if (request === requests.current) apply(results);
+      },
+      () => {
+        if (request === requests.current) fail();
+      }
+    );
     return () => {
-      active = false;
+      // Invalidate this request when the site changes or the tab unmounts.
+      requests.current++;
     };
-  }, [apply, site.id]);
+  }, [apply, fail, site.id]);
 
   const anyBusy = sources.some(isBusy);
   useEffect(() => {
@@ -59,14 +81,12 @@ export function TabKnowledge({ site }: { site: Site }) {
   }, [anyBusy, load]);
 
   const refresh = useCallback(async () => {
-    try {
-      await load();
-    } catch {
-      toast.error("Could not refresh knowledge sources.");
-    }
+    await load();
   }, [load]);
 
-  const readySourceCount = sources.filter((source) => source.activeVersion > 0).length;
+  // null until the first load finishes, so the card doesn't warn about missing sources it hasn't seen yet.
+  const readySourceCount =
+    isLoading || loadError ? null : sources.filter((source) => source.activeVersion > 0).length;
 
   return (
     <div className="space-y-6">

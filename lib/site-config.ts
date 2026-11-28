@@ -15,6 +15,9 @@ export const SITE_NAME = "Crolyo";
 export const PRODUCT_DEFINITION =
   "Crolyo is live chat for your website that lets your team answer every visitor from Slack, so no question or lead goes unanswered, with an AI agent that handles the routine ones for you.";
 
+/** Default page title, also used for the Open Graph and Twitter titles. */
+export const SITE_TITLE = "Crolyo: Slack-native live chat for your website";
+
 /** Site-wide meta, Open Graph and Twitter description. Outcome first, product category in the first words. */
 export const SITE_DESCRIPTION =
   "Live chat for your website, answered from Slack. Reply to every visitor in seconds, never miss a lead, and let an AI agent handle routine questions.";

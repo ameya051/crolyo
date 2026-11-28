@@ -3,7 +3,15 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site-config";
 
 // Dashboard, API and auth routes. Keep in sync with the protected routes in proxy.ts.
-const PRIVATE_PATHS = ["/overview", "/sites", "/settings", "/api", "/signin", "/signup"];
+const PRIVATE_PATHS = [
+  "/overview",
+  "/sites",
+  "/settings",
+  "/api",
+  "/signin",
+  "/signup",
+  "/forgot-password",
+];
 
 // A crawler that matches a named group ignores the "*" group, so the AI
 // crawlers repeat the same disallow list.
