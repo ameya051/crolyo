@@ -13,9 +13,12 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://crolyo.ameyashr.in"),
+  // No root canonical on purpose: metadata merges shallowly, so every route
+  // without its own canonical (auth, dashboard, 404s) would point at "/".
+  // Each public page sets alternates.canonical itself.
   title: {
-    default: "Crolyo - Slack-Native Live Chat for Your Website",
-    template: "%s — Crolyo",
+    default: "Crolyo: Slack-native live chat for your website",
+    template: "%s | Crolyo",
   },
   description:
     "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",

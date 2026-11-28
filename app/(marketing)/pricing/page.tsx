@@ -14,6 +14,7 @@ const PLANS: Record<BillingInterval, { label: string; price: string; period: str
 
 export const metadata: Metadata = {
   title: "Pricing",
+  alternates: { canonical: "/pricing" },
   description:
     "One simple plan. $8/month or $80/year, with a 14-day free trial and no card required.",
 };

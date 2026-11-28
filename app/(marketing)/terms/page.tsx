@@ -4,6 +4,7 @@ import { termsSections, TERMS_EFFECTIVE_DATE } from "./content";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
+  alternates: { canonical: "/terms" },
   description:
     "The rules of the road for using Crolyo. Plain-English summary plus the formal terms for site owners.",
 };

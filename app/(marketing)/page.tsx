@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import HeroSection from "@/app/components/HeroSection";
 import FeatureStrip from "@/app/components/FeatureStrip";
 import FactsRow from "@/app/components/FactsRow";
@@ -14,6 +15,10 @@ import {
 } from "@/app/components/mockups";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 export default function Home() {
   return (

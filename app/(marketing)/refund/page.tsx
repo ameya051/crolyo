@@ -4,6 +4,7 @@ import { refundSections, REFUND_EFFECTIVE_DATE } from "./content";
 
 export const metadata: Metadata = {
   title: "Refund & Cancellation Policy",
+  alternates: { canonical: "/refund" },
   description:
     "How Crolyo's free trial, cancellations, and refunds work.",
 };
