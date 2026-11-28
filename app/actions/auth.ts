@@ -6,8 +6,12 @@ import { logger } from "@/lib/logger";
 import {
   signInSchema,
   signUpSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   type SignInValues,
   type SignUpValues,
+  type ForgotPasswordValues,
+  type ResetPasswordValues,
   type AuthActionResult,
 } from "@/lib/validations/auth";
 
@@ -89,6 +93,78 @@ export async function signUpWithEmail(
 
   logger.info("auth.email_sign_up.succeeded");
   return { success: true };
+}
+
+export async function requestPasswordReset(
+  data: ForgotPasswordValues
+): Promise<AuthActionResult> {
+  logger.info("auth.password_reset_request.started");
+  const validated = forgotPasswordSchema.safeParse(data);
+  if (!validated.success) {
+    logger.warn("auth.password_reset_request.validation_failed");
+    return { error: "Please enter a valid email." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    validated.data.email
+  );
+
+  if (error) {
+    logger.warn("auth.password_reset_request.failed", { errorCode: error.code });
+    if (error.code === "over_email_send_rate_limit") {
+      return { error: "Too many requests. Please try again later." };
+    }
+    // Any other failure still reports success so the form can't be used to
+    // check which emails have accounts.
+  } else {
+    logger.info("auth.password_reset_request.succeeded");
+  }
+
+  return { success: true };
+}
+
+export async function resetPassword(
+  data: ResetPasswordValues
+): Promise<AuthActionResult> {
+  logger.info("auth.password_reset.started");
+  const validated = resetPasswordSchema.safeParse(data);
+  if (!validated.success) {
+    logger.warn("auth.password_reset.validation_failed");
+    return { error: "Please check your input and try again." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    logger.warn("auth.password_reset.no_session");
+    return { error: "Your reset link has expired. Please request a new one." };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: validated.data.password,
+  });
+
+  if (error) {
+    logger.warn("auth.password_reset.failed", { errorCode: error.code });
+    if (error.code === "same_password") {
+      return { error: "New password must be different from your current one." };
+    }
+    if (error.code === "weak_password") {
+      return { error: error.message };
+    }
+    return { error: "Couldn't update your password. Please try again." };
+  }
+
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) {
+    logger.warn("auth.password_reset.sign_out_others_failed", { errorCode: signOutError.code });
+  }
+
+  logger.info("auth.password_reset.succeeded");
+  redirect("/overview");
 }
 
 export async function signOut() {

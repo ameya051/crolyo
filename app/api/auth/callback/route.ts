@@ -24,11 +24,15 @@ export async function GET(request: Request) {
       token_hash: tokenHash,
       type,
     });
+    const isRecovery = type === "recovery";
     if (!error) {
       logger.info("auth.callback.succeeded", { flow: "otp", otpType: type });
-      return NextResponse.redirect(`${origin}/overview`);
+      return NextResponse.redirect(`${origin}${isRecovery ? "/reset-password" : "/overview"}`);
     }
     logger.warn("auth.callback.failed", { flow: "otp", otpType: type, errorCode: error.code });
+    if (isRecovery) {
+      return NextResponse.redirect(`${origin}/forgot-password?error=expired`);
+    }
   }
 
   logger.warn("auth.callback.redirecting_to_signin");
