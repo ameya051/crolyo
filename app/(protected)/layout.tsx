@@ -24,6 +24,6 @@ export default async function ProtectedLayout({
     "You";
   const email = user.email ?? "";
 
-  const profile = { avatarUrl, fullName, email } as const;
+  const profile = { id: user.id, avatarUrl, fullName, email } as const;
   return <DashboardShell user={profile}>{children}</DashboardShell>;
 }

@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { clientLogger } from "@/lib/logger.client";
 import { MAX_TEXT_SOURCE_CHARS } from "@/lib/validations/knowledge";
+import posthog from "posthog-js";
 
 type Kind = "url" | "file" | "text";
 
@@ -83,6 +84,7 @@ export function AddSourceDialog({ siteId, onAdded }: { siteId: string; onAdded: 
         toast.error(error);
         return;
       }
+      posthog.capture("knowledge_source_added", { site_id: siteId, source_type: kind });
       toast.success("Source added", { description: "It'll be ready to answer questions in a moment." });
       reset();
       setOpen(false);

@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signUpSchema, type SignUpValues } from "@/lib/validations/auth";
 import { clientLogger } from "@/lib/logger.client";
+import posthog from "posthog-js";
 
 export default function SignUpPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -26,6 +27,7 @@ export default function SignUpPage() {
 
   const handleGoogleSignIn = async () => {
     clientLogger.info("ui.auth.google_sign_in.clicked");
+    posthog.capture("google_sign_in_started", { entry_point: "sign_up" });
     setGoogleLoading(true);
     await signInWithGoogle();
   };
@@ -39,6 +41,7 @@ export default function SignUpPage() {
       setAuthError(result.error);
     } else {
       clientLogger.info("ui.auth.email_sign_up.succeeded");
+      posthog.capture("email_sign_up_completed");
       setSuccess(true);
     }
   };

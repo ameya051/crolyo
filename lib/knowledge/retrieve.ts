@@ -1,5 +1,6 @@
 import { embedQuery } from "@/lib/knowledge/embed-query";
 import { logger } from "@/lib/logger";
+import type { AiTraceContext } from "@/lib/posthog-ai";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type RetrievedChunk = {
@@ -23,8 +24,13 @@ type MatchRow = {
 };
 
 /** Hybrid (full-text + vector) retrieval over a site's active knowledge. */
-export async function retrieveContext(siteId: string, query: string, count = 8): Promise<RetrievedChunk[]> {
-  const embedded = await embedQuery(query);
+export async function retrieveContext(
+  siteId: string,
+  query: string,
+  count = 8,
+  observability?: AiTraceContext
+): Promise<RetrievedChunk[]> {
+  const embedded = await embedQuery(query, observability);
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("match_knowledge_chunks", {
     p_site_id: siteId,

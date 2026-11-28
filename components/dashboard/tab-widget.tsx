@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import posthog from "posthog-js";
 
 export function TabWidget({ site }: { site: Site }) {
   const { updateSite } = useSites();
@@ -33,6 +34,11 @@ export function TabWidget({ site }: { site: Site }) {
         toast.error(result.error ?? "Could not save widget settings.");
         return;
       }
+      posthog.capture("widget_settings_saved", {
+        site_id: site.id,
+        primary_color_changed: color !== site.primaryColor,
+        welcome_message_changed: welcome !== site.welcomeMessage,
+      });
       setColor(result.site.primaryColor);
       setWelcome(result.site.welcomeMessage);
       toast.success("Widget settings saved", {

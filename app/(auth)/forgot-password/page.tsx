@@ -16,6 +16,7 @@ import {
   type ResetPasswordValues,
 } from "@/lib/validations/auth";
 import { clientLogger } from "@/lib/logger.client";
+import posthog from "posthog-js";
 
 // Matches Supabase's default minimum gap between reset emails on hosted projects.
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -60,6 +61,7 @@ function RequestCodeStep({ onSent }: { onSent: (email: string) => void }) {
       setAuthError(result.error);
       return;
     }
+    posthog.capture("password_reset_requested");
     onSent(data.email);
   };
 

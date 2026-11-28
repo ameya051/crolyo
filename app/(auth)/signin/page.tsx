@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signInSchema, type SignInValues } from "@/lib/validations/auth";
 import { clientLogger } from "@/lib/logger.client";
+import posthog from "posthog-js";
 
 function SignInForm() {
   const searchParams = useSearchParams();
@@ -28,12 +29,14 @@ function SignInForm() {
 
   const handleGoogleSignIn = async () => {
     clientLogger.info("ui.auth.google_sign_in.clicked");
+    posthog.capture("google_sign_in_started", { entry_point: "sign_in" });
     setGoogleLoading(true);
     await signInWithGoogle();
   };
 
   const onSubmit = async (data: SignInValues) => {
     clientLogger.info("ui.auth.email_sign_in.submitted");
+    posthog.capture("email_sign_in_submitted");
     setAuthError(null);
     const result = await signInWithEmail(data);
     if (result && "error" in result) {
