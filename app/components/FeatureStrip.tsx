@@ -21,7 +21,7 @@ export default function FeatureStrip() {
           key={feature.title}
           className="flex flex-col gap-2 border-b border-border px-4 py-6 last:border-b-0 sm:border-b-0 sm:border-r sm:px-6 sm:last:border-r-0"
         >
-          <p className="font-mono text-base font-medium text-foreground">{feature.title}</p>
+          <p className="text-base font-medium text-foreground">{feature.title}</p>
           <p className="text-base leading-relaxed text-muted-foreground">{feature.description}</p>
         </li>
       ))}

@@ -12,7 +12,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 const navLink =
-  "rounded-lg px-3 py-1 font-mono text-sm font-semibold uppercase text-foreground transition-colors hover:bg-muted hover:text-brand";
+  "rounded-lg px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-brand";
 
 export function SiteHeader() {
   return (

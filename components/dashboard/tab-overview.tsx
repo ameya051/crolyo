@@ -40,7 +40,7 @@ export function TabOverview({ site, stats, conversations }: TabOverviewProps) {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-mono text-sm font-medium uppercase text-foreground">
+          <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
             Recent conversations
           </h2>
           {conversations.length > 0 ? (

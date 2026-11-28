@@ -49,7 +49,7 @@ export function OverviewClient({ name }: { name: string }) {
         <Reveal>
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-mono text-sm font-medium uppercase text-foreground">Your sites</h2>
+              <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">Your sites</h2>
               <Link href="/sites/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8 gap-1.5 px-2.5" })}><PlusIcon className="size-4" />Add site</Link>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -58,7 +58,7 @@ export function OverviewClient({ name }: { name: string }) {
                   <Card className="[--card-spacing:1.25rem] transition-colors group-hover:bg-muted/40 group-focus-visible:bg-muted/40">
                     <CardHeader>
                       <div className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: site.primaryColor }} aria-hidden /><CardTitle className="flex-1">{site.name}</CardTitle><ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div>
-                      <p className="font-mono text-xs text-muted-foreground">{site.domain}</p>
+                      <p className="text-xs text-muted-foreground">{site.domain}</p>
                     </CardHeader>
                     <CardContent>
                       <div className="flex flex-wrap items-center gap-2">

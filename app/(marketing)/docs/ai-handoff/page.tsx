@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ComingSoon, DocHeader, DocSection } from "@/app/(marketing)/docs/_components/doc";
+import { Callout, DocHeader, DocSection } from "@/app/(marketing)/docs/_components/doc";
 import { docMetadata } from "@/app/(marketing)/docs/_lib/pages";
 import { ESCALATION_REASON_LABELS, HANDOFF_MESSAGE } from "@/lib/escalation";
 
@@ -11,10 +11,10 @@ export default function AiHandoffPage() {
     <>
       <DocHeader href="/docs/ai-handoff" />
 
-      <ComingSoon>
-        The AI agent is being rolled out alongside the <Link href="/docs/knowledge-base">knowledge base</Link>. It
-        will be off by default, and only answers visitors on sites where you turn it on.
-      </ComingSoon>
+      <Callout label="Opt-in">
+        The AI agent is off by default. It only answers visitors on sites where you turn it on, and it answers from
+        your <Link href="/docs/knowledge-base">knowledge base</Link>.
+      </Callout>
 
       <DocSection id="turning-it-on" title="Turning the agent on">
         <p>

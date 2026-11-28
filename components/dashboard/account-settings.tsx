@@ -68,7 +68,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
     <div className="space-y-10">
       <form onSubmit={handleSaveProfile} className="space-y-5">
         <section className="space-y-4">
-          <h2 className="font-mono text-sm font-medium uppercase text-foreground">
+          <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
             Profile
           </h2>
           <div className="flex items-center gap-4">
@@ -99,7 +99,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
       <Separator />
 
       <section className="space-y-4">
-        <h2 className="font-mono text-sm font-medium uppercase text-foreground">
+        <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
           Appearance
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -133,7 +133,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
       <Separator />
 
       <section className="space-y-4">
-        <h2 className="font-mono text-sm font-medium uppercase text-foreground">
+        <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
           Account
         </h2>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -9,7 +9,7 @@ export function DocHeader({ href }: { href: DocHref }) {
   return (
     <header className="mb-10">
       <p className={`mb-4 ${eyebrow}`}>Docs</p>
-      <h1 className="font-display text-4xl font-light leading-[1.1] tracking-[-0.02em] sm:text-5xl">{page.title}</h1>
+      <h1 className="font-display text-4xl font-medium leading-[1.1] tracking-[-0.02em] sm:text-5xl">{page.title}</h1>
       <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{page.description}</p>
     </header>
   );
@@ -39,11 +39,15 @@ export function CodeBlock({ title, children }: { title?: string; children: strin
   );
 }
 
-export function ComingSoon({ children }: { children: ReactNode }) {
+export function Callout({ label, children }: { label: string; children: ReactNode }) {
   return (
     <aside className="mb-10 rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm leading-relaxed text-foreground/80">
-      <strong className="font-semibold text-foreground">Coming soon. </strong>
+      <strong className="font-semibold text-foreground">{label}. </strong>
       {children}
     </aside>
   );
+}
+
+export function ComingSoon({ children }: { children: ReactNode }) {
+  return <Callout label="Coming soon">{children}</Callout>;
 }

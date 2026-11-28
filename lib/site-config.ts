@@ -7,7 +7,11 @@ export const SITE_URL = "https://crolyo.ameyashr.in";
 
 export const SITE_NAME = "Crolyo";
 
-/** One-sentence definition of the product. Keep the homepage, JSON-LD and llms.txt on this exact wording. */
+/**
+ * One-sentence definition of the product, used verbatim by the homepage JSON-LD, llms.txt and /docs.
+ * The hero subtitle (HeroSection.tsx) is the same sentence without the "Crolyo is live chat…" opening,
+ * which the headline already covers; keep the two in step.
+ */
 export const PRODUCT_DEFINITION =
   "Crolyo is live chat for your website that lets your team answer every visitor from Slack, so no question or lead goes unanswered, with an AI agent that handles the routine ones for you.";
 

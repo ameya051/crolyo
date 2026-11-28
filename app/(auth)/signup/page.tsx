@@ -47,7 +47,7 @@ export default function SignUpPage() {
     return (
       <div className="w-full max-w-[400px] bg-card p-8 rounded-lg border border-border mx-auto">
         <div className="flex flex-col items-center text-center relative z-10">
-          <h1 className="font-display text-3xl font-light tracking-[-0.02em] text-foreground">
+          <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
             Check your email
           </h1>
           <p className="text-sm text-muted-foreground mt-2">
@@ -62,7 +62,7 @@ export default function SignUpPage() {
   return (
     <div className="w-full max-w-[400px] bg-card p-8 rounded-lg border border-border mx-auto">
       <div className="flex flex-col items-center mb-8 relative z-10">
-        <h1 className="font-display text-3xl font-light tracking-[-0.02em] text-foreground">
+        <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
           Sign up for Crolyo
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -114,7 +114,7 @@ export default function SignUpPage() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="flex gap-3">
             <div className="space-y-2 flex-1">
-              <Label htmlFor="firstName" className="font-mono text-xs uppercase text-muted-foreground">First name</Label>
+              <Label htmlFor="firstName" className="tracking-wide text-xs uppercase text-muted-foreground">First name</Label>
               <Input
                 id="firstName"
                 type="text"
@@ -127,7 +127,7 @@ export default function SignUpPage() {
               )}
             </div>
             <div className="space-y-2 flex-1">
-              <Label htmlFor="lastName" className="font-mono text-xs uppercase text-muted-foreground">Last name</Label>
+              <Label htmlFor="lastName" className="tracking-wide text-xs uppercase text-muted-foreground">Last name</Label>
               <Input
                 id="lastName"
                 type="text"
@@ -142,7 +142,7 @@ export default function SignUpPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="font-mono text-xs uppercase text-muted-foreground">Email</Label>
+            <Label htmlFor="email" className="tracking-wide text-xs uppercase text-muted-foreground">Email</Label>
             <Input
               id="email"
               type="email"
@@ -157,7 +157,7 @@ export default function SignUpPage() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
-              <Label htmlFor="password" className="font-mono text-xs uppercase text-muted-foreground">Password</Label>
+              <Label htmlFor="password" className="tracking-wide text-xs uppercase text-muted-foreground">Password</Label>
             </div>
             <Input
               id="password"

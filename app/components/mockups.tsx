@@ -37,7 +37,7 @@ export function WindowFrame({
     <div className={`w-full overflow-hidden rounded-lg border border-border bg-background text-left ${className}`}>
       <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
         <WindowDots />
-        {title && <span className="font-mono text-xs uppercase text-muted-foreground">{title}</span>}
+        {title && <span className="tracking-wide text-xs uppercase text-muted-foreground">{title}</span>}
       </div>
       {children}
     </div>
@@ -86,7 +86,7 @@ export function ChatWidgetMock({ messages = defaultChat }: { messages?: ChatMess
               }`}
             >
               {msg.label && (
-                <span className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-wider text-brand">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-brand">
                   {msg.label}
                 </span>
               )}
@@ -221,14 +221,14 @@ export function KnowledgeMock() {
       <ul>
         {sources.map((source) => (
           <li key={source.name} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
-            <span className="w-11 shrink-0 rounded border border-border py-0.5 text-center font-mono text-[10px] uppercase text-muted-foreground">
+            <span className="w-11 shrink-0 rounded border border-border py-0.5 text-center tracking-wide text-[10px] uppercase text-muted-foreground">
               {source.kind}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{source.name}</p>
               <p className="text-xs text-muted-foreground">{source.meta}</p>
             </div>
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-foreground">
+            <span className="flex items-center gap-1.5 tracking-wide text-[10px] uppercase text-foreground">
               <span className="size-1.5 rounded-full bg-slack-green" />
               Ready
             </span>
@@ -306,7 +306,7 @@ export function SitesMock() {
               <p className="text-sm font-medium text-foreground">{site.name}</p>
               <p className="text-xs text-muted-foreground">{site.domain}</p>
             </div>
-            <span className="font-mono text-[11px] text-muted-foreground">#{site.channel}</span>
+            <span className="text-[11px] text-muted-foreground">#{site.channel}</span>
           </li>
         ))}
       </ul>

@@ -16,7 +16,7 @@ export default function NotFound() {
       <SiteHeader />
       <main className="flex flex-1 flex-col items-center gap-6 px-4 pt-24 pb-16 text-center md:px-6">
         <p className={eyebrow}>404</p>
-        <h1 className="font-display text-4xl font-light tracking-[-0.02em] sm:text-5xl">Page not found</h1>
+        <h1 className="font-display text-4xl font-medium tracking-[-0.02em] sm:text-5xl">Page not found</h1>
         <p className="max-w-md text-muted-foreground">
           The page you&apos;re looking for doesn&apos;t exist or has moved.
         </p>

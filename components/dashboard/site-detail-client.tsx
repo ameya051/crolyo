@@ -37,7 +37,7 @@ export function SiteDetailClient({ id }: { id: string }) {
     <div className="space-y-8">
       <PageHeader
         title={<span className="flex items-center gap-3"><span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: site.primaryColor }} aria-hidden />{site.name}</span>}
-        description={<a href={/^https?:\/\//i.test(site.domain) ? site.domain : `https://${site.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-mono text-xs underline-offset-4 transition-colors hover:text-foreground hover:underline">{site.domain}<ExternalLinkIcon className="size-3 shrink-0" aria-hidden /></a>}
+        description={<a href={/^https?:\/\//i.test(site.domain) ? site.domain : `https://${site.domain}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs underline-offset-4 transition-colors hover:text-foreground hover:underline">{site.domain}<ExternalLinkIcon className="size-3 shrink-0" aria-hidden /></a>}
         actions={<><StatusBadge tone={site.slackStatus === "connected" ? "success" : site.slackWorkspaceName ? "warning" : "muted"} dot={site.slackStatus === "connected"}>{site.slackStatus === "connected" ? "Slack connected" : site.slackWorkspaceName ? "Finish Slack setup" : "Slack off"}</StatusBadge></>}
       />
       <Tabs defaultValue="overview">

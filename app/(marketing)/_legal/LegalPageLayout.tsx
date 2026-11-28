@@ -27,10 +27,10 @@ export function LegalPageLayout({
       <main className="flex flex-col">
         <section className="pt-14 sm:pt-20 pb-12 sm:pb-16 mb-12 sm:mb-16 border-b border-border">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <p className="mb-4 font-mono text-sm font-medium uppercase leading-4 text-brand">
+            <p className="mb-4 tracking-wide text-sm font-medium uppercase leading-4 text-brand">
               {eyebrow}
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-light tracking-[-0.02em] leading-[1.1] max-w-3xl">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-medium tracking-[-0.02em] leading-[1.1] max-w-3xl">
               {title}
             </h1>
             <p className="mt-6 text-lg text-muted-foreground max-w-2xl leading-relaxed">
@@ -66,7 +66,7 @@ export function LegalPageLayout({
                         href={`#${s.id}`}
                         className="block py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
                       >
-                        <span className="text-foreground/40 mr-2 font-mono text-xs">
+                        <span className="text-foreground/40 mr-2 text-xs">
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         {s.title}
@@ -90,7 +90,7 @@ export function LegalPageLayout({
                         href={`#${s.id}`}
                         className="group block pl-4 py-2 -ml-px text-sm text-muted-foreground hover:text-foreground border-l border-transparent hover:border-brand transition-colors"
                       >
-                        <span className="text-foreground/30 mr-2 font-mono text-xs group-hover:text-brand/70 transition-colors">
+                        <span className="text-foreground/30 mr-2 text-xs group-hover:text-brand/70 transition-colors">
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         {s.title}
