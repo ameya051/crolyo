@@ -3,11 +3,16 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { hasRecentRecoverySession } from "@/lib/auth/recovery";
 import {
   signInSchema,
   signUpSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   type SignInValues,
   type SignUpValues,
+  type ForgotPasswordValues,
+  type ResetPasswordValues,
   type AuthActionResult,
 } from "@/lib/validations/auth";
 
@@ -89,6 +94,86 @@ export async function signUpWithEmail(
 
   logger.info("auth.email_sign_up.succeeded");
   return { success: true };
+}
+
+export async function requestPasswordReset(
+  data: ForgotPasswordValues
+): Promise<AuthActionResult> {
+  logger.info("auth.password_reset_request.started");
+  const validated = forgotPasswordSchema.safeParse(data);
+  if (!validated.success) {
+    logger.warn("auth.password_reset_request.validation_failed");
+    return { error: "Please enter a valid email." };
+  }
+
+  const supabase = await createClient();
+  // The reset email carries a 6-digit code ({{ .Token }}), not a link.
+  const { error } = await supabase.auth.resetPasswordForEmail(validated.data.email);
+
+  if (error) {
+    logger.warn("auth.password_reset_request.failed", { errorCode: error.code });
+    if (error.code === "over_email_send_rate_limit") {
+      return { error: "Too many requests. Please try again later." };
+    }
+    // Any other failure still reports success so the form can't be used to
+    // check which emails have accounts.
+  } else {
+    logger.info("auth.password_reset_request.succeeded");
+  }
+
+  return { success: true };
+}
+
+export async function resetPasswordWithCode(
+  data: ResetPasswordValues
+): Promise<AuthActionResult> {
+  logger.info("auth.password_reset.started");
+  const validated = resetPasswordSchema.safeParse(data);
+  if (!validated.success) {
+    logger.warn("auth.password_reset.validation_failed");
+    return { error: "Please check your input and try again." };
+  }
+
+  const { email, code, password } = validated.data;
+  const supabase = await createClient();
+
+  // The code works once. If an earlier submit from this browser already used it
+  // and then failed at updateUser, the recovery session it created still counts.
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    email,
+    token: code,
+    type: "recovery",
+  });
+  if (verifyError) {
+    logger.warn("auth.password_reset.code_invalid", { errorCode: verifyError.code });
+    if (!(await hasRecentRecoverySession(supabase, email))) {
+      if (verifyError.code === "over_request_rate_limit") {
+        return { error: "Too many attempts. Please wait a few minutes and try again." };
+      }
+      return { error: "That code is invalid or has expired. Check the email or send a new code." };
+    }
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+
+  if (error) {
+    logger.warn("auth.password_reset.failed", { errorCode: error.code });
+    if (error.code === "same_password") {
+      return { error: "New password must be different from your current one." };
+    }
+    if (error.code === "weak_password") {
+      return { error: error.message };
+    }
+    return { error: "Couldn't update your password. Please try again." };
+  }
+
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) {
+    logger.warn("auth.password_reset.sign_out_others_failed", { errorCode: signOutError.code });
+  }
+
+  logger.info("auth.password_reset.succeeded");
+  redirect("/overview");
 }
 
 export async function signOut() {

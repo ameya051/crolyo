@@ -14,7 +14,7 @@ export function StatCard({ label, value, hint, live, icon }: StatCardProps) {
       <CardHeader>
         <CardDescription>{label}</CardDescription>
         {icon ? <CardAction>{icon}</CardAction> : null}
-        <CardTitle className="font-mono text-2xl font-normal tabular-nums">
+        <CardTitle className="text-2xl font-normal tabular-nums">
           {value}
         </CardTitle>
       </CardHeader>

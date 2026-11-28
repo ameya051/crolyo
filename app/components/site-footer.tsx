@@ -7,6 +7,7 @@ const columns = [
     title: "Product",
     links: [
       { label: "Docs", href: "/docs" },
+      { label: "Pricing", href: "/pricing" },
       { label: "Sign up", href: "/signup" },
       { label: "Log in", href: "/signin" },
     ],
@@ -20,7 +21,7 @@ const columns = [
     links: [
       { label: "Terms", href: "/terms" },
       { label: "Privacy", href: "/privacy" },
-      { label: "Trust Centre", href: "/trust" },
+      { label: "Refund policy", href: "/refund" },
     ],
   },
 ];
@@ -34,7 +35,7 @@ export function SiteFooter() {
             key={column.title}
             className="border-b border-border odd:border-r sm:border-r sm:last:border-r-0"
           >
-            <p className="border-b border-border px-4 py-3 font-mono text-xs font-medium uppercase text-muted-foreground md:px-6">
+            <p className="border-b border-border px-4 py-3 tracking-wide text-xs font-medium uppercase text-muted-foreground md:px-6">
               {column.title}
             </p>
             <ul className="flex flex-col gap-3 px-4 py-4 md:px-6">
@@ -53,7 +54,7 @@ export function SiteFooter() {
       <div className="flex flex-col items-center justify-between gap-4 px-4 py-4 sm:flex-row md:px-6">
         <div className="flex items-center gap-2">
           <Image src="/logo.png" alt="" width={24} height={24} className="size-6 object-contain" />
-          <p className="font-mono text-xs uppercase text-muted-foreground">
+          <p className="tracking-wide text-xs uppercase text-muted-foreground">
             &copy; {new Date().getFullYear()} •{" "}
             <a
               href="https://ameyashr.in"

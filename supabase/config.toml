@@ -248,6 +248,11 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Hosted projects need the same template pasted into Auth -> Email Templates.
+[auth.email.template.recovery]
+subject = "Reset your Crolyo password"
+content_path = "./supabase/templates/reset-password.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

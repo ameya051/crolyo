@@ -13,7 +13,7 @@ export default function FactsRow() {
           key={fact.label}
           className="flex flex-col justify-center gap-2 border-border px-4 py-6 text-center odd:border-r sm:px-6 md:border-r md:last:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0"
         >
-          <p className="font-mono text-2xl text-foreground">{fact.value}</p>
+          <p className="text-2xl text-foreground">{fact.value}</p>
           <p className="text-sm leading-5 text-muted-foreground">{fact.label}</p>
         </div>
       ))}

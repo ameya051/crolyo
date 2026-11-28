@@ -8,7 +8,7 @@ export default function HeroSection() {
       <div className="flex flex-col items-center gap-8 px-4 pt-14 text-center md:px-6 md:pt-24">
         {/* Announcement chip */}
         <Link href="#ai-agent" className="flex rounded-lg text-left hover:bg-muted">
-          <span className="flex items-center rounded-l-lg bg-foreground px-4 py-2 font-mono text-xs font-medium uppercase leading-4 text-background">
+          <span className="flex items-center rounded-l-lg bg-foreground px-4 py-2 tracking-wide text-xs font-medium uppercase leading-4 text-background">
             New
           </span>
           <span className="flex items-center rounded-r-lg border border-foreground py-1.5 pl-4 pr-3 text-sm font-medium leading-5 text-foreground">
@@ -19,13 +19,13 @@ export default function HeroSection() {
         </Link>
 
         <div className="flex flex-col gap-4">
-          <h1 className="font-display text-[40px] font-light leading-[1.1] tracking-[-0.02em] text-foreground lg:text-[80px]">
-            Live chat for <em className="text-brand">teams</em> who <br className="hidden md:inline" />
-            live in <em className="text-brand">Slack</em>
+          <h1 className="font-display text-[40px] font-medium leading-[1.1] tracking-[-0.02em] text-foreground lg:text-[80px]">
+            Live chat for <em className="text-brand not-italic">teams</em> who <br className="hidden md:inline" />
+            live in <em className="text-brand not-italic">Slack</em>
           </h1>
-          <p className="mx-auto max-w-3xl text-base leading-relaxed text-muted-foreground md:text-xl">
-            A lightweight chat widget for your site. Every conversation lands in a Slack thread,
-            <br className="hidden md:inline" /> and an AI agent answers from your knowledge base until you step in.
+          <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground md:text-xl">
+            Answer every website visitor from Slack, so no question or lead goes unanswered, with an AI agent that
+            handles the routine ones for you.
           </p>
         </div>
 

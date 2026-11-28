@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 const publicRoutes = [
   "/signin",
   "/signup",
+  "/forgot-password",
   "/api/auth/callback",
   "/api/slack/oauth_redirect",
 ];

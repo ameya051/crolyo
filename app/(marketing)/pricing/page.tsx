@@ -3,59 +3,29 @@ import Link from "next/link";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
 import { buttonVariants } from "@/components/ui/button";
-
-// TODO: once dodo-billing merges, import PLANS and PLAN_NAME from @/lib/billing/plans instead.
-const PLAN_NAME = "Crolyo";
-type BillingInterval = "monthly" | "annual";
-const PLANS: Record<BillingInterval, { label: string; price: string; period: string; note?: string }> = {
-  monthly: { label: "Monthly", price: "$8", period: "month" },
-  annual: { label: "Annual", price: "$80", period: "year", note: "2 months free" },
-};
+import { JsonLd } from "@/app/components/json-ld";
+import { FAQ, FEATURES, INTERVALS, PLAN_NAME, PLANS, formatPrice } from "./plans";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description:
-    "One simple plan. $8/month or $80/year, with a 14-day free trial and no card required.",
+  alternates: { canonical: "/pricing" },
+  description: `One simple plan. ${formatPrice(PLANS.monthly)}/month or ${formatPrice(PLANS.annual)}/year, with a 14-day free trial and no card required.`,
 };
 
-const FEATURES = [
-  "Unlimited conversations, replied to from Slack",
-  "Real-time messages in your Slack channel",
-  "Reply from Slack desktop or mobile",
-  "One script tag, 2-minute setup",
-  "Under 100KB widget, no Lighthouse hit",
-  "Native Next.js support",
-];
-
-const FAQ = [
-  {
-    q: "Do I need a card to start the trial?",
-    a: "No. Every account gets 14 days of full access for free. You only enter payment details if you decide to subscribe.",
-  },
-  {
-    q: "When am I charged?",
-    a: "When you subscribe, you're charged for the first period straight away, then automatically at the start of each month or year until you cancel.",
-  },
-  {
-    q: "Can I cancel any time?",
-    a: "Yes, from Settings → Billing in your dashboard. You keep access until the end of the period you've paid for and won't be charged again.",
-  },
-  {
-    q: "Do you offer refunds?",
-    a: "Because the trial lets you try everything first, payments are non-refundable except for billing errors or where the law requires.",
-    link: { href: "/refund", label: "Read the refund policy" },
-  },
-  {
-    q: "Who processes payments?",
-    a: "Dodo Payments is our Merchant of Record. They handle checkout, invoices, and any sales tax or VAT for your country.",
-  },
-];
-
-const INTERVALS: BillingInterval[] = ["monthly", "annual"];
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ.map((item) => ({
+    "@type": "Question",
+    name: item.q,
+    acceptedAnswer: { "@type": "Answer", text: item.a },
+  })),
+};
 
 export default function PricingPage() {
   return (
     <>
+      <JsonLd data={faqJsonLd} />
       <SiteHeader />
       <main className="flex flex-col">
         <section className="pt-28 sm:pt-36 pb-12 sm:pb-16">
@@ -96,7 +66,7 @@ export default function PricingPage() {
                     )}
                   </div>
                   <p className="mt-6 flex items-baseline gap-1">
-                    <span className="text-5xl font-bold tracking-tight">{plan.price}</span>
+                    <span className="text-5xl font-bold tracking-tight">{formatPrice(plan)}</span>
                     <span className="text-muted-foreground">/ {plan.period}</span>
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">

@@ -4,6 +4,7 @@ import { privacySections, PRIVACY_EFFECTIVE_DATE } from "./content";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
+  alternates: { canonical: "/privacy" },
   description:
     "How Crolyo collects, uses, and protects your data. A plain-English summary of our privacy practices for site owners and their visitors.",
 };

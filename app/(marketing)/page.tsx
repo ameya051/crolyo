@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import HeroSection from "@/app/components/HeroSection";
 import FeatureStrip from "@/app/components/FeatureStrip";
 import FactsRow from "@/app/components/FactsRow";
@@ -14,10 +15,44 @@ import {
 } from "@/app/components/mockups";
 import { SiteHeader } from "@/app/components/site-header";
 import { SiteFooter } from "@/app/components/site-footer";
+import { JsonLd } from "@/app/components/json-ld";
+import { INTERVALS, PLANS, PRICE_CURRENCY } from "@/app/(marketing)/pricing/plans";
+import { PRODUCT_DEFINITION, SITE_NAME, SITE_URL } from "@/lib/site-config";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/opengraph-image.png`,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      url: SITE_URL,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description: PRODUCT_DEFINITION,
+      offers: INTERVALS.map((interval) => ({
+        "@type": "Offer",
+        name: PLANS[interval].label,
+        price: String(PLANS[interval].amount),
+        priceCurrency: PRICE_CURRENCY,
+      })),
+    },
+  ],
+};
 
 export default function Home() {
   return (
     <>
+      <JsonLd data={jsonLd} />
       <SiteHeader />
       <main className="flex flex-1 flex-col">
         <HeroSection />

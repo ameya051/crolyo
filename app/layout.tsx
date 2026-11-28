@@ -1,30 +1,27 @@
 import type { Metadata } from "next";
-import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { DM_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site-config";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  variable: "--font-fraunces",
-});
+// Used for both headings and body text. Variable font, weights 100–1000.
+const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://crolyo.ameyashr.in"),
+  // No root canonical on purpose: metadata merges shallowly, so every route
+  // without its own canonical (auth, dashboard, 404s) would point at "/".
+  // Each public page sets alternates.canonical itself.
   title: {
-    default: "Crolyo - Slack-Native Live Chat for Your Website",
-    template: "%s — Crolyo",
+    default: SITE_TITLE,
+    template: "%s | Crolyo",
   },
-  description:
-    "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+  description: SITE_DESCRIPTION,
   openGraph: {
     type: "website",
     siteName: "Crolyo",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: [
       {
         url: "/opengraph-image.png",
@@ -36,9 +33,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Crolyo - Slack-Native Live Chat for Your Website",
-    description:
-      "Drop a lightweight chat widget on your site. Every visitor message lands in your Slack channel. Reply right there, in real-time.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: ["/opengraph-image.png"],
   },
 };
@@ -52,7 +48,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geist.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full">
         <ThemeProvider

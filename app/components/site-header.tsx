@@ -12,7 +12,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 const navLink =
-  "rounded-lg px-3 py-1 font-mono text-sm font-semibold uppercase text-foreground transition-colors hover:bg-muted hover:text-brand";
+  "rounded-lg px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-brand";
 
 export function SiteHeader() {
   return (
@@ -25,6 +25,9 @@ export function SiteHeader() {
         <nav className="hidden items-center gap-1 sm:flex">
           <Link href="/docs" className={navLink}>
             Docs
+          </Link>
+          <Link href="/pricing" className={navLink}>
+            Pricing
           </Link>
         </nav>
       </div>
@@ -39,6 +42,9 @@ export function SiteHeader() {
           <DropdownMenuContent align="end" className="w-[200px]">
             <DropdownMenuItem>
               <Link href="/docs" className="w-full cursor-pointer">Docs</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem>
+              <Link href="/pricing" className="w-full cursor-pointer">Pricing</Link>
             </DropdownMenuItem>
             <DropdownMenuItem>
               <Link href="/signin" className="w-full cursor-pointer">Log in</Link>

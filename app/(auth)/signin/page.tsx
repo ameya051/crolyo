@@ -45,7 +45,7 @@ function SignInForm() {
   return (
     <div className="w-full max-w-[400px] bg-card p-8 rounded-lg border border-border mx-auto">
       <div className="flex flex-col items-center mb-8 relative z-10">
-        <h1 className="font-display text-3xl font-light tracking-[-0.02em] text-foreground">
+        <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
           Login to Crolyo
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -99,7 +99,7 @@ function SignInForm() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email" className="font-mono text-xs uppercase text-muted-foreground">Email</Label>
+            <Label htmlFor="email" className="tracking-wide text-xs uppercase text-muted-foreground">Email</Label>
             <Input
               id="email"
               type="email"
@@ -114,7 +114,7 @@ function SignInForm() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
-              <Label htmlFor="password" className="font-mono text-xs uppercase text-muted-foreground">Password</Label>
+              <Label htmlFor="password" className="tracking-wide text-xs uppercase text-muted-foreground">Password</Label>
               <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground transition-colors font-medium">
                 Forgot?
               </Link>

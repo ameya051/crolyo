@@ -1,7 +1,7 @@
 import type { LegalSection } from "@/app/(marketing)/_legal/LegalPageLayout";
 
 const EFFECTIVE_DATE = "Last updated: November 1, 2026";
-import { CONTACT_EMAIL } from "@/app/(marketing)/_legal/contact";
+import { CONTACT_EMAIL } from "@/lib/site-config";
 
 export const privacySections: LegalSection[] = [
   {

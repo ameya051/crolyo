@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Join us - Crolyo",
+  title: "Join us",
   description: "Sign in or sign up to Crolyo.",
 };
 

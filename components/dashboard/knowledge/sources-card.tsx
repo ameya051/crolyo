@@ -208,7 +208,7 @@ function SourceRow({
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="block truncate font-mono text-xs text-muted-foreground hover:underline"
+              className="block truncate text-xs text-muted-foreground hover:underline"
             >
               {source.url}
               {source.crawl ? " (and linked pages)" : ""}

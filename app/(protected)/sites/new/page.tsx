@@ -59,10 +59,10 @@ export default function NewSitePage() {
             <CheckIcon className="size-5" />
           </span>
           <div>
-            <h1 className="font-display text-3xl font-light tracking-[-0.02em] text-foreground">
+            <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
               {created.name} is ready
             </h1>
-            <p className="font-mono text-xs text-muted-foreground">{created.domain}</p>
+            <p className="text-xs text-muted-foreground">{created.domain}</p>
           </div>
         </div>
 
@@ -117,7 +117,7 @@ export default function NewSitePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-light tracking-[-0.02em] text-foreground">
+        <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
           Add a new site
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -149,7 +149,7 @@ export default function NewSitePage() {
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
                 placeholder="acmestore.com"
-                className="font-mono text-sm"
+                className="text-sm"
               />
             </div>
             <div className="space-y-2">
@@ -163,7 +163,7 @@ export default function NewSitePage() {
                   className="size-9 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
                   aria-label="Pick brand color"
                 />
-                <Input value={color} onChange={(e) => setColor(e.target.value)} className="font-mono text-sm uppercase" />
+                <Input value={color} onChange={(e) => setColor(e.target.value)} className="tracking-wide text-sm uppercase" />
               </div>
             </div>
           </CardContent>

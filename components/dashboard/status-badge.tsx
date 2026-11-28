@@ -28,7 +28,7 @@ export function StatusBadge({ tone, children, dot, pulse, className }: StatusBad
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-medium uppercase whitespace-nowrap",
+        "inline-flex h-6 items-center gap-1.5 rounded-md px-2 tracking-wide text-[11px] font-medium uppercase whitespace-nowrap",
         toneClasses[tone],
         className
       )}
