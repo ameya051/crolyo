@@ -47,7 +47,3 @@ export function Callout({ label, children }: { label: string; children: ReactNod
     </aside>
   );
 }
-
-export function ComingSoon({ children }: { children: ReactNode }) {
-  return <Callout label="Coming soon">{children}</Callout>;
-}

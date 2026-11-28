@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ComingSoon, DocHeader, DocSection } from "@/app/(marketing)/docs/_components/doc";
+import { DocHeader, DocSection } from "@/app/(marketing)/docs/_components/doc";
 import { docMetadata } from "@/app/(marketing)/docs/_lib/pages";
 import {
   MAX_FILE_BYTES,
@@ -16,11 +16,6 @@ export default function KnowledgeBasePage() {
   return (
     <>
       <DocHeader href="/docs/knowledge-base" />
-
-      <ComingSoon>
-        The knowledge base is being rolled out and shows as &quot;Soon&quot; on the Knowledge tab of the dashboard.
-        This page describes how it works once it&apos;s available.
-      </ComingSoon>
 
       <DocSection id="what-it-is" title="What the knowledge base is for">
         <p>
