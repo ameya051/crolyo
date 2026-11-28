@@ -1,0 +1,11 @@
+import type { MetadataRoute } from "next";
+
+import { SITE_URL } from "@/lib/site-config";
+
+// Public pages that return 200. Auth and dashboard routes are left out on purpose.
+const MARKETING_ROUTES = ["", "/pricing", "/terms", "/privacy", "/refund"];
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const lastModified = new Date();
+  return MARKETING_ROUTES.map((path) => ({ url: `${SITE_URL}${path}`, lastModified }));
+}
