@@ -3,6 +3,7 @@ from ingest_worker.chunk import (
     chunk_document,
     content_hash,
     count_tokens,
+    embedding_input,
     split_sections,
 )
 
@@ -58,7 +59,7 @@ def test_short_answers_under_a_descriptive_heading_are_kept() -> None:
     chunks = chunk_document("## Do you ship to Canada?\nYes.", "FAQ")
     assert len(chunks) == 1
     assert chunks[0].content == "Yes."
-    assert chunks[0].embedding_input.startswith("FAQ > Do you ship to Canada?")
+    assert embedding_input(chunks[0].title, chunks[0].content).startswith("FAQ > Do you ship to Canada?")
 
 
 def test_long_sections_are_split_within_the_token_budget_with_overlap() -> None:

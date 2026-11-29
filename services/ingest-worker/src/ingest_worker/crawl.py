@@ -81,7 +81,7 @@ async def fetch_page(
 
     content_type = result.content_type
     if content_type in HTML_TYPES or (not content_type and result.body.lstrip()[:1] == b"<"):
-        page = extract_html(_decode(result), result.final_url)
+        page = await asyncio.to_thread(extract_html, _decode(result), result.final_url)
         title, markdown, links = page.title, page.markdown, page.links
     elif content_type == "text/plain":
         title, markdown, links = "", _decode(result).strip(), []

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import httpx
 
 from ingest_worker import db
-from ingest_worker.chunk import clean_text
+from ingest_worker.chunk import clean_text, embedding_input
 from ingest_worker.config import Settings
 from ingest_worker.crawl import crawl
 from ingest_worker.embed import Embedder
@@ -105,7 +105,9 @@ async def sync_source(deps: Deps, conn: db.Conn, job: db.Job, *, final_attempt: 
     missing = plan.missing_embeddings
     if missing and deps.embedder.enabled:
         try:
-            vectors = await deps.embedder.embed_documents([plan.chunks[i].embedding_input for i in missing])
+            vectors = await deps.embedder.embed_documents(
+                [embedding_input(plan.chunks[i].title, plan.chunks[i].content) for i in missing]
+            )
             plan = with_embeddings(plan, dict(zip(missing, vectors, strict=True)), model)
         except SyncError:
             if not final_attempt:

@@ -17,6 +17,7 @@ from docx import Document as load_docx
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
+from ingest_worker.chunk import clean_text
 from ingest_worker.errors import PermanentSyncError
 
 # Table detection is the slow part of PDF parsing; skip it on very long files.
@@ -28,12 +29,6 @@ MIN_CHARS_PER_PAGE = 20
 class ExtractedDocument:
     title: str
     markdown: str
-
-
-def _clean(text: str) -> str:
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
-    text = re.sub(r"[ \t]+\n", "\n", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def _markdown_table(rows: Iterable[Iterable[Any]]) -> str:
@@ -96,7 +91,7 @@ def extract_pdf(data: bytes, title: str) -> ExtractedDocument:
                     text = plumber_page.filter(outside_tables).extract_text() or ""
                     tables = [md for md in (_markdown_table(table.extract()) for table in found) if md]
 
-            body = _clean(text)
+            body = clean_text(text)
             total_chars += len(body) + sum(len(table) for table in tables)
             parts = [part for part in [body, *tables] if part]
             if parts:
@@ -151,7 +146,7 @@ def extract_docx(data: bytes, title: str) -> ExtractedDocument:
             lines.append(f"- {text}")
         else:
             lines.append(text)
-    markdown = _clean("\n\n".join(lines))
+    markdown = clean_text("\n\n".join(lines))
     if not markdown:
         raise PermanentSyncError("This Word document doesn't contain any text.")
     return ExtractedDocument(title=title, markdown=markdown)
@@ -178,7 +173,7 @@ def extract_file(data: bytes, file_name: str) -> ExtractedDocument:
     if extension == "docx":
         return extract_docx(data, title)
     if extension in ("txt", "md", "markdown"):
-        text = _clean(decode_text(data))
+        text = clean_text(decode_text(data))
         if not text:
             raise PermanentSyncError("This file is empty.")
         return ExtractedDocument(title=title, markdown=text)

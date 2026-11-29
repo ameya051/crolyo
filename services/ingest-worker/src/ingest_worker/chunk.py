@@ -33,8 +33,14 @@ def content_hash(title: str, content: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def embedding_input(title: str, content: str) -> str:
+    """The exact text sent to the embedder. Cached embeddings are keyed on it."""
+    return f"{title}\n\n{content}" if title else content
+
+
 def clean_text(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\x00", "")
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
@@ -50,10 +56,6 @@ class ChunkDraft:
     title: str
     content: str
     content_hash: str
-
-    @property
-    def embedding_input(self) -> str:
-        return f"{self.title}\n\n{self.content}" if self.title else self.content
 
 
 def split_sections(markdown: str) -> list[Section]:

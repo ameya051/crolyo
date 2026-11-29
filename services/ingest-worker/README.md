@@ -12,7 +12,7 @@ worker: fetch (SSRF-safe) -> extract -> chunk -> hash -> plan N+1 -> embed new c
 ## How syncing works
 
 - **Versioned and atomic.** Each sync builds version N+1 next to the live
-  version N, then `activate_source_version()` swaps it in one transaction. The
+  version N, then `write_and_activate()` swaps it in one transaction. The
   agent never sees half-updated content or old and new copies of a chunk side
   by side. A failed sync leaves version N serving.
 - **Cheap re-syncs.** Pages are fetched with `If-None-Match` /

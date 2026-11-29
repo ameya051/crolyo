@@ -14,7 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 from ingest_worker import db
 from ingest_worker.config import Settings
 from ingest_worker.embed import Embedder
-from ingest_worker.errors import SyncError
+from ingest_worker.errors import SyncError, TransientSyncError
 from ingest_worker.logging_setup import configure_logging, log
 from ingest_worker.pipeline import Deps, sync_source
 from ingest_worker.storage import Storage
@@ -90,7 +90,12 @@ class Worker:
                     await sync_source(
                         self.deps, conn, job, final_attempt=job.attempts >= settings.max_attempts
                     )
-                except SyncError as error:
+                except Exception as exc:
+                    if isinstance(exc, SyncError):
+                        error = exc
+                    else:
+                        log.exception("job.crashed", job_id=str(job.id), source_id=str(job.source_id))
+                        error = TransientSyncError("Something went wrong while syncing. We'll try again.")
                     retry = await db.fail_job(
                         conn,
                         job,
@@ -107,19 +112,6 @@ class Worker:
                         will_retry=retry,
                         reason=error.user_message,
                     )
-                except asyncio.CancelledError:
-                    raise
-                except Exception:
-                    log.exception("job.crashed", job_id=str(job.id), source_id=str(job.source_id))
-                    retry = await db.fail_job(
-                        conn,
-                        job,
-                        settings.worker_id,
-                        "Something went wrong while syncing. We'll try again.",
-                        retryable=True,
-                        max_attempts=settings.max_attempts,
-                    )
-                    log.warning("job.failed", job_id=str(job.id), will_retry=retry)
                 else:
                     await db.complete_job(conn, job, settings.worker_id)
                     log.info("job.completed", job_id=str(job.id), source_id=str(job.source_id))
