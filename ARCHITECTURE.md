@@ -197,7 +197,7 @@ sequenceDiagram
 
 A Python service in `services/ingest-worker`, deployed on AWS ECS Fargate (`infra/ingest-worker`). It wakes on `NOTIFY knowledge_jobs`, claims jobs with `FOR UPDATE SKIP LOCKED` and a renewable lease, and re-crawls URL sources on their schedule (6h, daily, weekly or manual).
 
-*   **Versioned re-indexing:** each sync builds version N+1 next to the live version N and swaps it in one transaction (`activate_source_version`). The agent never sees half-updated content or old and new copies of a chunk together; a failed sync keeps N serving.
+*   **Versioned re-indexing:** each sync builds version N+1 next to the live version N and swaps it in one transaction (`write_and_activate()` in the worker). The agent never sees half-updated content or old and new copies of a chunk together; a failed sync keeps N serving.
 *   **Incremental:** conditional GETs (ETag / Last-Modified), page content hashes and chunk hashes mean unchanged pages are skipped and only edited chunks are re-embedded.
 *   **Outage safe:** 404/410 removes a page; timeouts, 5xx and 429 keep the previous copy (marked stale); if most pages fail, the sync doesn't activate and retries with backoff.
 *   **Duplicates and conflicts:** retrieval dedupes identical chunks across sources (keeping the most recently synced), the agent prefers the most recently updated source, and likely contradictions are flagged in `knowledge_conflicts`.

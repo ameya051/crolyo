@@ -72,10 +72,6 @@ class NewChunk:
     embedding: str | None
     embedding_model: str | None
 
-    @property
-    def embedding_input(self) -> str:
-        return f"{self.title}\n\n{self.content}" if self.title else self.content
-
 
 @dataclass
 class VersionPlan:
@@ -89,10 +85,6 @@ class VersionPlan:
     @property
     def missing_embeddings(self) -> list[int]:
         return [index for index, chunk in enumerate(self.chunks) if chunk.embedding is None]
-
-
-def page_hash(title: str, markdown: str) -> str:
-    return content_hash(title, markdown)
 
 
 def plan_version(
@@ -137,7 +129,7 @@ def plan_version(
         chunk_url = outcome.url if chunk_page_urls else None
 
         if outcome.kind == "ok":
-            new_hash = page_hash(outcome.title, outcome.markdown)
+            new_hash = content_hash(outcome.title, outcome.markdown)
             pages.append(
                 NewPage(
                     outcome.url,

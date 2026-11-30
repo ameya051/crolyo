@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from ingest_worker.chunk import chunk_document
-from ingest_worker.plan import PageOutcome, StoredChunk, StoredPage, page_hash, plan_version, with_embeddings
+from ingest_worker.chunk import chunk_document, content_hash
+from ingest_worker.plan import PageOutcome, StoredChunk, StoredPage, plan_version, with_embeddings
 
 MODEL = "voyageai/voyage-4-large"
 NOW = datetime(2026, 11, 1, tzinfo=UTC)
@@ -9,7 +9,7 @@ FAQ = "## Shipping\nWe ship to over 40 countries.\n\n## Refunds\nRefunds within 
 
 
 def stored_page(url: str, title: str, markdown: str, *, embedded: bool = True) -> StoredPage:
-    page = StoredPage(url, title, '"v1"', None, page_hash(title, markdown), [], None)
+    page = StoredPage(url, title, '"v1"', None, content_hash(title, markdown), [], None)
     for draft in chunk_document(markdown, title):
         page.chunks.append(
             StoredChunk(

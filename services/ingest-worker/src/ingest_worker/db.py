@@ -1,4 +1,4 @@
-"""Queries and RPC calls. Connections are autocommit; multi-statement writes use
+"""Queries for the ingest worker. Connections are autocommit; multi-statement writes use
 explicit transactions."""
 
 from dataclasses import dataclass
@@ -14,6 +14,11 @@ Conn = AsyncConnection[DictRow]
 
 # Delay before retry N (1-based attempts already made).
 RETRY_BACKOFF_SECONDS = [60, 300, 1800]
+
+# When a source should next re-sync once a sync attempt ends: scheduled URL
+# sources get a fresh interval, everything else is never re-synced automatically.
+_NEXT_SYNC_AT = """case when type = 'url' and sync_interval_hours is not null
+                        then now() + make_interval(hours => sync_interval_hours) end"""
 
 
 @dataclass
@@ -151,7 +156,11 @@ async def fail_job(
             return False  # lease lost; another worker owns the job now
 
         if row["rerun_requested"] or (retryable and job.attempts < max_attempts):
-            delay = 0 if row["rerun_requested"] else RETRY_BACKOFF_SECONDS[min(job.attempts, 3) - 1]
+            delay = (
+                0
+                if row["rerun_requested"]
+                else RETRY_BACKOFF_SECONDS[min(job.attempts, len(RETRY_BACKOFF_SECONDS)) - 1]
+            )
             await conn.execute(
                 """
                 update public.knowledge_jobs
@@ -176,13 +185,12 @@ async def fail_job(
             (message, job.id),
         )
         await conn.execute(
-            """
+            f"""
             update public.knowledge_sources
                set status = 'failed', error = %s, updated_at = now(),
-                   next_sync_at = case when type = 'url' and sync_interval_hours is not null
-                                       then now() + make_interval(hours => sync_interval_hours) end
+                   next_sync_at = {_NEXT_SYNC_AT}
              where id = %s
-            """,
+            """,  # noqa: S608 - only interpolates _NEXT_SYNC_AT
             (message, job.source_id),
         )
         return False
@@ -359,15 +367,72 @@ async def write_and_activate(conn: Conn, source: Source, version: int, plan: Ver
                     for c in plan.chunks
                 ],
             )
-        await conn.execute("select public.activate_source_version(%s, %s)", (source.id, version))
+        # Make N+1 live, then drop every other version. The counts come from the
+        # plan: this transaction inserted every row at N+1, and mark_processing()
+        # already cleared any leftovers from an earlier failed attempt.
+        await conn.execute(
+            f"""
+            update public.knowledge_sources
+               set active_version = %(version)s,
+                   status = 'ready',
+                   error = null,
+                   last_synced_at = now(),
+                   next_sync_at = {_NEXT_SYNC_AT},
+                   page_count = %(page_count)s,
+                   chunk_count = %(chunk_count)s,
+                   updated_at = now()
+             where id = %(source_id)s
+            """,  # noqa: S608 - only interpolates _NEXT_SYNC_AT
+            {
+                "source_id": source.id,
+                "version": version,
+                "page_count": len(plan.pages),
+                "chunk_count": len(plan.chunks),
+            },
+        )
+        await conn.execute(
+            "delete from public.knowledge_chunks where source_id = %s and version <> %s",
+            (source.id, version),
+        )
+        await conn.execute(
+            "delete from public.knowledge_pages where source_id = %s and version <> %s",
+            (source.id, version),
+        )
 
 
 async def detect_conflicts(conn: Conn, source_id: UUID, threshold: float) -> int:
+    """Flags chunks of a source's active version that are near-duplicates of a
+    different source's active chunk with different content (possible stale or
+    contradictory information). Returns the number of new conflicts."""
     cursor = await conn.execute(
-        "select public.detect_knowledge_conflicts(%s, %s::real) as found", (source_id, threshold)
+        """
+        insert into public.knowledge_conflicts (site_id, chunk_id, other_chunk_id, similarity)
+        select c.site_id, c.id, n.id, n.similarity
+          from public.knowledge_chunks c
+          join public.knowledge_sources s on s.id = c.source_id and c.version = s.active_version
+          cross join lateral (
+            select o.id,
+                   (1 - (o.embedding operator(extensions.<=>) c.embedding))::real as similarity
+              from public.knowledge_chunks o
+              join public.knowledge_sources os
+                on os.id = o.source_id and o.version = os.active_version
+             where o.site_id = c.site_id
+               and o.source_id <> c.source_id
+               and o.content_hash <> c.content_hash
+               and o.embedding is not null
+               and o.embedding_model = c.embedding_model
+             order by o.embedding operator(extensions.<=>) c.embedding
+             limit 1
+          ) n
+         where c.source_id = %s
+           and c.embedding is not null
+           and n.similarity >= %s::real
+        on conflict (chunk_id, other_chunk_id) do nothing
+        """,
+        (source_id, threshold),
     )
-    row = await cursor.fetchone()
-    return int(row["found"]) if row else 0
+    # rowcount excludes rows skipped by ON CONFLICT DO NOTHING.
+    return max(cursor.rowcount, 0)
 
 
 async def clear_replaced_file(conn: Conn, source_id: UUID, path: str) -> None:
