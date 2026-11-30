@@ -4,9 +4,52 @@ Turns knowledge sources (web links, uploaded documents, pasted text) into
 searchable, embedded chunks for the Crolyo AI agent. It is a long-running
 Python process that takes jobs from a queue table in Supabase Postgres.
 
-```
-Next.js dashboard ── enqueue_knowledge_job() ──> knowledge_jobs ──NOTIFY──> worker
-worker: fetch (SSRF-safe) -> extract -> chunk -> hash -> plan N+1 -> embed new chunks -> activate
+## Architecture
+
+```mermaid
+flowchart TB
+    next["Next.js<br/>dashboard + sync webhook"]
+
+    subgraph supabase["Supabase"]
+        queue[("knowledge_jobs")]
+        data[("knowledge_sources<br/>knowledge_pages<br/>knowledge_chunks<br/>knowledge_conflicts")]
+        files[("Storage:<br/>knowledge-files")]
+    end
+
+    subgraph worker["Ingest worker (ECS Fargate)"]
+        loop["main.py<br/>listen, claim, renew lease"]
+        sched["scheduler"]
+        pipe["pipeline.py<br/>sync_source()"]
+        crawl["crawl.py + safe_fetch.py<br/>SSRF-safe fetch"]
+        extract["extract_html.py<br/>extract_file.py"]
+        plan["plan.py + chunk.py<br/>chunk, hash, plan N+1"]
+        embed["embed.py<br/>new chunks only"]
+        activate["db.py<br/>write_and_activate()<br/>detect_conflicts()"]
+    end
+
+    web["Public websites"]
+    router["OpenRouter<br/>embeddings"]
+
+    next -- "enqueue_knowledge_job()" --> queue
+    sched -- "enqueue due URL re-syncs" --> queue
+    queue -- "NOTIFY (+ polling)" --> loop
+    loop -- "claimed job" --> pipe
+
+    pipe -- "url source" --> crawl
+    crawl <--> web
+    crawl -- "HTML" --> extract
+    pipe -- "file source" --> extract
+    files -- "download" --> extract
+
+    crawl -- "page outcomes" --> plan
+    extract -- "file text" --> plan
+    pipe -- "text source" --> plan
+    data -- "version N pages + embedding cache" --> plan
+
+    plan --> embed
+    embed <--> router
+    embed --> activate
+    activate -- "swap in N+1" --> data
 ```
 
 ## How syncing works
