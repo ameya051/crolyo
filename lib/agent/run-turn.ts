@@ -4,7 +4,6 @@ import { decideReply } from "@/lib/agent/respond";
 import { escalateConversation } from "@/lib/escalation";
 import { retrieveContext } from "@/lib/knowledge/retrieve";
 import { logger } from "@/lib/logger";
-import type { AiTraceContext } from "@/lib/posthog-ai";
 import { broadcastConversationEvent, broadcastConversationMessage } from "@/lib/realtime";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { WidgetSite } from "@/lib/types";
@@ -67,13 +66,8 @@ export async function runAgentTurn(input: {
       });
     }
 
-    const observability: AiTraceContext = {
-      distinctId: conversationId,
-      sessionId: conversationId,
-      traceId: crypto.randomUUID(),
-    };
-    const chunks = await retrieveContext(site.id, latestVisitor.content, 8, observability);
-    const decision = await decideReply({ site, history, chunks, observability });
+    const chunks = await retrieveContext(site.id, latestVisitor.content, 8);
+    const decision = await decideReply({ site, history, chunks });
     const metadata = {
       decision: decision.decision,
       risk_level: decision.risk_level,

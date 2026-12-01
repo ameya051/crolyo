@@ -1,6 +1,5 @@
 import { logger } from "@/lib/logger";
 import { embeddingConfig, OPENROUTER_API_BASE, openRouterApiKey } from "@/lib/openrouter";
-import { captureAiEvent, type AiTraceContext } from "@/lib/posthog-ai";
 
 const QUERY_TIMEOUT_MS = 8_000;
 
@@ -15,8 +14,7 @@ type EmbeddingResponse = {
  * so a provider hiccup never blocks an answer.
  */
 export async function embedQuery(
-  text: string,
-  observability?: AiTraceContext
+  text: string
 ): Promise<{ embedding: number[]; model: string } | null> {
   const apiKey = openRouterApiKey();
   if (!apiKey) return null;
@@ -42,18 +40,6 @@ export async function embedQuery(
     const embedding = payload.data?.[0]?.embedding;
 
     if (!response.ok || !embedding) {
-      if (observability) {
-        await captureAiEvent(observability, "$ai_embedding", {
-          $ai_model: model,
-          $ai_provider: "openrouter",
-          $ai_base_url: OPENROUTER_API_BASE,
-          $ai_input: [text],
-          $ai_latency: (Date.now() - startedAt) / 1_000,
-          $ai_http_status: response.status,
-          $ai_is_error: true,
-          $ai_error: "embedding_response_missing",
-        });
-      }
       logger.warn("knowledge.embed_query.rejected", {
         status: response.status,
         errorCode: payload.error?.code,
@@ -62,18 +48,6 @@ export async function embedQuery(
       return null;
     }
     if (embedding.length !== dimensions) {
-      if (observability) {
-        await captureAiEvent(observability, "$ai_embedding", {
-          $ai_model: model,
-          $ai_provider: "openrouter",
-          $ai_base_url: OPENROUTER_API_BASE,
-          $ai_input: [text],
-          $ai_latency: (Date.now() - startedAt) / 1_000,
-          $ai_http_status: response.status,
-          $ai_is_error: true,
-          $ai_error: "embedding_dimension_mismatch",
-        });
-      }
       logger.error("knowledge.embed_query.dimension_mismatch", undefined, {
         expected: dimensions,
         received: embedding.length,
@@ -81,31 +55,9 @@ export async function embedQuery(
       return null;
     }
 
-    if (observability) {
-      await captureAiEvent(observability, "$ai_embedding", {
-        $ai_model: model,
-        $ai_provider: "openrouter",
-        $ai_base_url: OPENROUTER_API_BASE,
-        $ai_input: [text],
-        $ai_latency: (Date.now() - startedAt) / 1_000,
-        $ai_http_status: response.status,
-      });
-    }
-
     logger.info("knowledge.embed_query.succeeded", { durationMs: Date.now() - startedAt });
     return { embedding, model };
   } catch (error) {
-    if (observability) {
-      await captureAiEvent(observability, "$ai_embedding", {
-        $ai_model: model,
-        $ai_provider: "openrouter",
-        $ai_base_url: OPENROUTER_API_BASE,
-        $ai_input: [text],
-        $ai_latency: (Date.now() - startedAt) / 1_000,
-        $ai_is_error: true,
-        $ai_error: error instanceof Error ? error.name : "unknown",
-      });
-    }
     logger.warn("knowledge.embed_query.failed", {
       reason: error instanceof Error ? error.name : "unknown",
       durationMs: Date.now() - startedAt,

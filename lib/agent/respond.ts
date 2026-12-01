@@ -6,7 +6,6 @@ import { AGENT_SYSTEM_PROMPT, buildMessages, type HistoryMessage, knowledgeBlock
 import type { RetrievedChunk } from "@/lib/knowledge/retrieve";
 import { logger } from "@/lib/logger";
 import { agentModel, OPENROUTER_API_BASE, openRouterApiKey } from "@/lib/openrouter";
-import { captureAiEvent, type AiTraceContext } from "@/lib/posthog-ai";
 
 export const DecisionSchema = z.object({
   decision: z.enum(["answer", "escalate"]),
@@ -41,7 +40,6 @@ export async function decideReply(input: {
   site: { name: string; ai_agent_instructions: string };
   history: HistoryMessage[];
   chunks: RetrievedChunk[];
-  observability?: AiTraceContext;
   client?: Anthropic;
 }): Promise<AgentDecision> {
   const client = input.client ?? createAgentClient();
@@ -63,37 +61,7 @@ export async function decideReply(input: {
         effort: "low",
         format: zodOutputFormat(DecisionSchema),
       },
-    })
-    .catch(async (error) => {
-      if (input.observability) {
-        await captureAiEvent(input.observability, "$ai_generation", {
-          $ai_model: model,
-          $ai_provider: "openrouter",
-          $ai_base_url: OPENROUTER_API_BASE,
-          $ai_input: [{ role: "system", content: system }, ...messages],
-          $ai_latency: (Date.now() - startedAt) / 1_000,
-          $ai_is_error: true,
-          $ai_error: error instanceof Error ? error.name : "unknown",
-          $ai_max_tokens: 16000,
-        });
-      }
-      throw error;
     });
-
-  if (input.observability) {
-    await captureAiEvent(input.observability, "$ai_generation", {
-      $ai_model: response.model,
-      $ai_provider: "openrouter",
-      $ai_base_url: OPENROUTER_API_BASE,
-      $ai_input: [{ role: "system", content: system }, ...messages],
-      $ai_output_choices: [{ role: "assistant", content: response.content }],
-      $ai_input_tokens: response.usage?.input_tokens,
-      $ai_output_tokens: response.usage?.output_tokens,
-      $ai_latency: (Date.now() - startedAt) / 1_000,
-      $ai_stop_reason: response.stop_reason,
-      $ai_max_tokens: 16000,
-    });
-  }
 
   logger.info("agent.decide.completed", {
     model: response.model,

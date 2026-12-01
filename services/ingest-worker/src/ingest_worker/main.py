@@ -22,7 +22,6 @@ from ingest_worker.logging_setup import (
     posthog_log,
     shutdown_posthog_logging,
 )
-from ingest_worker.observability import AiObservability
 from ingest_worker.pipeline import Deps, sync_source
 from ingest_worker.storage import Storage
 
@@ -41,11 +40,10 @@ class Worker:
             open=False,
         )
         self.http = httpx.AsyncClient(http2=False, headers={"Accept-Encoding": "gzip, deflate"})
-        self.observability = AiObservability(settings)
         self.deps = Deps(
             settings,
             self.http,
-            Embedder(settings, self.http, self.observability),
+            Embedder(settings, self.http),
             Storage(settings, self.http),
         )
         self.wake = asyncio.Event()
@@ -202,7 +200,6 @@ class Worker:
         for task in background:
             task.cancel()
         await asyncio.gather(*background, return_exceptions=True)
-        self.observability.shutdown()
         shutdown_posthog_logging()
         await self.http.aclose()
         await self.pool.close()
