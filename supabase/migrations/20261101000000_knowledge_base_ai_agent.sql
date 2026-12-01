@@ -293,44 +293,6 @@ begin
 end;
 $$;
 
--- Atomically make `p_version` the live version of a source and drop every
--- other version's pages and chunks.
-create or replace function public.activate_source_version(
-  p_source_id uuid,
-  p_version integer
-)
-returns void
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-begin
-  update public.knowledge_sources
-     set active_version = p_version,
-         status = 'ready',
-         error = null,
-         last_synced_at = now(),
-         next_sync_at = case
-           when type = 'url' and sync_interval_hours is not null
-             then now() + make_interval(hours => sync_interval_hours)
-           else null
-         end,
-         page_count = (
-           select count(*) from public.knowledge_pages
-            where source_id = p_source_id and version = p_version
-         ),
-         chunk_count = (
-           select count(*) from public.knowledge_chunks
-            where source_id = p_source_id and version = p_version
-         ),
-         updated_at = now()
-   where id = p_source_id;
-
-  delete from public.knowledge_chunks where source_id = p_source_id and version <> p_version;
-  delete from public.knowledge_pages where source_id = p_source_id and version <> p_version;
-end;
-$$;
-
 -- ---------------------------------------------------------------------------
 -- Retrieval
 -- ---------------------------------------------------------------------------
@@ -410,57 +372,11 @@ as $$
    limit greatest(p_match_count, 1);
 $$;
 
--- Flag chunks of a source's active version that are near-duplicates of a
--- different source's active chunk with different content (possible stale or
--- contradictory information). Returns the number of new conflicts.
-create or replace function public.detect_knowledge_conflicts(
-  p_source_id uuid,
-  p_threshold real default 0.92
-)
-returns integer
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-declare
-  v_count integer;
-begin
-  insert into public.knowledge_conflicts (site_id, chunk_id, other_chunk_id, similarity)
-  select c.site_id, c.id, n.id, n.similarity
-    from public.knowledge_chunks c
-    join public.knowledge_sources s on s.id = c.source_id and c.version = s.active_version
-    cross join lateral (
-      select o.id,
-             (1 - (o.embedding operator(extensions.<=>) c.embedding))::real as similarity
-        from public.knowledge_chunks o
-        join public.knowledge_sources os on os.id = o.source_id and o.version = os.active_version
-       where o.site_id = c.site_id
-         and o.source_id <> c.source_id
-         and o.content_hash <> c.content_hash
-         and o.embedding is not null
-         and o.embedding_model = c.embedding_model
-       order by o.embedding operator(extensions.<=>) c.embedding
-       limit 1
-    ) n
-   where c.source_id = p_source_id
-     and c.embedding is not null
-     and n.similarity >= p_threshold
-  on conflict (chunk_id, other_chunk_id) do nothing;
-
-  get diagnostics v_count = row_count;
-  return v_count;
-end;
-$$;
-
 -- These run with the service role only (Next.js admin client / worker).
 revoke execute on function public.enqueue_knowledge_job(uuid, public.knowledge_job_kind) from public, anon, authenticated;
-revoke execute on function public.activate_source_version(uuid, integer) from public, anon, authenticated;
 revoke execute on function public.match_knowledge_chunks(uuid, text, extensions.vector, text, integer) from public, anon, authenticated;
-revoke execute on function public.detect_knowledge_conflicts(uuid, real) from public, anon, authenticated;
 grant execute on function public.enqueue_knowledge_job(uuid, public.knowledge_job_kind) to service_role;
-grant execute on function public.activate_source_version(uuid, integer) to service_role;
 grant execute on function public.match_knowledge_chunks(uuid, text, extensions.vector, text, integer) to service_role;
-grant execute on function public.detect_knowledge_conflicts(uuid, real) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- Storage: private bucket for uploaded knowledge files. No anon/authenticated
