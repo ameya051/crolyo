@@ -2,7 +2,6 @@ import { after } from "next/server";
 
 import { runAgentTurn } from "@/lib/agent/run-turn";
 import { postSlackMessage } from "@/lib/api/slackApi";
-import { flushPosthogLogs, logPosthog } from "@/instrumentation";
 import { decrypt } from "@/lib/encryption";
 import { claimSlackThread, ensureSlackThread } from "@/lib/escalation";
 import { logger } from "@/lib/logger";
@@ -145,9 +144,6 @@ export async function POST(request: Request) {
     } catch (broadcastError) {
       logger.error("widget.messages.broadcast_failed", broadcastError, { conversationId: conversation.id });
     }
-
-    logPosthog("widget_message_accepted", { agent_enabled: useAgent });
-    after(() => flushPosthogLogs());
 
     if (useAgent) {
       after(() => runAgentTurn({ conversationId: conversation.id, visitorMessageId: message.id, site }));
