@@ -23,7 +23,11 @@ type MatchRow = {
 };
 
 /** Hybrid (full-text + vector) retrieval over a site's active knowledge. */
-export async function retrieveContext(siteId: string, query: string, count = 8): Promise<RetrievedChunk[]> {
+export async function retrieveContext(
+  siteId: string,
+  query: string,
+  count = 8
+): Promise<RetrievedChunk[]> {
   const embedded = await embedQuery(query);
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("match_knowledge_chunks", {

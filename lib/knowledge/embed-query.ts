@@ -13,7 +13,9 @@ type EmbeddingResponse = {
  * back to full-text only) when OpenRouter isn't configured or the call fails,
  * so a provider hiccup never blocks an answer.
  */
-export async function embedQuery(text: string): Promise<{ embedding: number[]; model: string } | null> {
+export async function embedQuery(
+  text: string
+): Promise<{ embedding: number[]; model: string } | null> {
   const apiKey = openRouterApiKey();
   if (!apiKey) return null;
 

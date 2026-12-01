@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import posthog from "posthog-js";
 import { Monitor, Moon, Sun, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -54,6 +55,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
   const handleSignOut = async () => {
     clientLogger.info("ui.auth.sign_out.clicked", { source: "account_settings" });
     setSigningOut(true);
+    posthog.reset();
     await signOut();
   };
 

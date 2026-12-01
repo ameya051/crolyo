@@ -34,7 +34,12 @@ class Worker:
             open=False,
         )
         self.http = httpx.AsyncClient(http2=False, headers={"Accept-Encoding": "gzip, deflate"})
-        self.deps = Deps(settings, self.http, Embedder(settings, self.http), Storage(settings, self.http))
+        self.deps = Deps(
+            settings,
+            self.http,
+            Embedder(settings, self.http),
+            Storage(settings, self.http),
+        )
         self.wake = asyncio.Event()
         self.stopping = asyncio.Event()
         self.running: dict[asyncio.Task[None], db.Job] = {}
@@ -115,6 +120,7 @@ class Worker:
                 else:
                     await db.complete_job(conn, job, settings.worker_id)
                     log.info("job.completed", job_id=str(job.id), source_id=str(job.source_id))
+                    posthog_log.info("knowledge_sync_completed", extra={"job_kind": job.kind.value})
         finally:
             lease.cancel()
             self.wake.set()  # free slot: try to claim more
@@ -142,6 +148,7 @@ class Worker:
         log.info(
             "worker.started", worker_id=self.settings.worker_id, concurrency=self.settings.worker_concurrency
         )
+        posthog_log.info("knowledge_worker_started", extra={"concurrency": self.settings.worker_concurrency})
         try:
             while not self.stopping.is_set():
                 self.heartbeat()
@@ -179,6 +186,7 @@ class Worker:
         for task in background:
             task.cancel()
         await asyncio.gather(*background, return_exceptions=True)
+        shutdown_posthog_logging()
         await self.http.aclose()
         await self.pool.close()
         log.info("worker.stopped")
@@ -187,6 +195,7 @@ class Worker:
 def run() -> None:
     settings = Settings()  # type: ignore[call-arg]  # values come from the environment
     configure_logging(settings.log_level)
+    configure_posthog_logging(settings.posthog_api_key, settings.posthog_host)
     asyncio.run(Worker(settings).run())
 
 

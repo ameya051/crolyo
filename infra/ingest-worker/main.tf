@@ -106,7 +106,7 @@ resource "aws_ecr_lifecycle_policy" "worker" {
 # ---------------------------------------------------------------------------
 
 resource "aws_secretsmanager_secret" "worker" {
-  for_each                = toset(["DATABASE_URL", "SUPABASE_SECRET_KEY", "OPENROUTER_API_KEY"])
+  for_each                = toset(["DATABASE_URL", "SUPABASE_SECRET_KEY", "OPENROUTER_API_KEY", "POSTHOG_API_KEY", "POSTHOG_HOST"])
   name                    = "${var.name}/${each.key}"
   recovery_window_in_days = 7
 }

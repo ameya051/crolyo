@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { clientLogger } from "@/lib/logger.client";
+import posthog from "posthog-js";
 
 export function EmbedSnippet({ siteId }: { siteId: string }) {
   const [copied, setCopied] = useState(false);
@@ -16,6 +17,7 @@ export function EmbedSnippet({ siteId }: { siteId: string }) {
     try {
       await navigator.clipboard.writeText(snippet);
       clientLogger.info("ui.embed_snippet.copy.succeeded", { siteId });
+      posthog.capture("embed_snippet_copied", { site_id: siteId });
       setCopied(true);
       toast.success("Snippet copied to clipboard");
       setTimeout(() => setCopied(false), 2000);

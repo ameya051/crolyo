@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,6 +20,7 @@ import { signOut } from "@/app/actions/auth";
 import { clientLogger } from "@/lib/logger.client";
 
 export interface DashboardUser {
+  id: string;
   avatarUrl: string | null;
   fullName: string;
   email: string;
@@ -40,6 +42,7 @@ export function UserMenu({ user }: { user: DashboardUser }) {
   const handleSignOut = async () => {
     clientLogger.info("ui.auth.sign_out.clicked", { source: "user_menu" });
     setLoading(true);
+    posthog.reset();
     await signOut();
   };
 

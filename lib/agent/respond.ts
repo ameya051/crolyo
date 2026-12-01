@@ -45,20 +45,23 @@ export async function decideReply(input: {
   const client = input.client ?? createAgentClient();
   const model = agentModel();
   const startedAt = Date.now();
+  const system = [
+    { type: "text" as const, text: AGENT_SYSTEM_PROMPT },
+    { type: "text" as const, text: siteContextBlock(input.site) },
+  ];
+  const messages = buildMessages(input.history, knowledgeBlock(input.chunks));
 
-  const response = await client.messages.parse({
-    model,
-    max_tokens: 16000,
-    system: [
-      { type: "text", text: AGENT_SYSTEM_PROMPT },
-      { type: "text", text: siteContextBlock(input.site) },
-    ],
-    messages: buildMessages(input.history, knowledgeBlock(input.chunks)),
-    output_config: {
-      effort: "low",
-      format: zodOutputFormat(DecisionSchema),
-    },
-  });
+  const response = await client.messages
+    .parse({
+      model,
+      max_tokens: 16000,
+      system,
+      messages,
+      output_config: {
+        effort: "low",
+        format: zodOutputFormat(DecisionSchema),
+      },
+    });
 
   logger.info("agent.decide.completed", {
     model: response.model,

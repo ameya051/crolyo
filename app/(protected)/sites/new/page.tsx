@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import posthog from "posthog-js";
 
 export default function NewSitePage() {
   const { createSite } = useSites();
@@ -41,6 +42,7 @@ export default function NewSitePage() {
       return;
     }
 
+    posthog.capture("site_created", { site_id: result.site.id });
     setCreated({
       id: result.site.id,
       name: result.site.name,
@@ -89,6 +91,7 @@ export default function NewSitePage() {
             <Button
               className="h-9 gap-2 px-4"
               nativeButton={false}
+              onClick={() => posthog.capture("slack_connect_started", { site_id: created.id })}
               render={<a href={`/api/slack/install?site_id=${created.id}`} />}
             >
               <PlugIcon className="size-4" />

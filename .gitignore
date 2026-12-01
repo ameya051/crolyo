@@ -43,3 +43,5 @@ next-env.d.ts
 
 # local review notes
 seo-branch-review.md
+.env.local
+.env

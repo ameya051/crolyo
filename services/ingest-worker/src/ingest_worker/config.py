@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 1024
     embedding_batch_size: int = 64
 
+    posthog_api_key: str | None = None
+    posthog_host: str | None = None
+
     worker_id: str = Field(default_factory=_default_worker_id)
     worker_concurrency: int = 3
     lease_seconds: int = 300

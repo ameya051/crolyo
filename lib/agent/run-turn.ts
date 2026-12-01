@@ -66,7 +66,7 @@ export async function runAgentTurn(input: {
       });
     }
 
-    const chunks = await retrieveContext(site.id, latestVisitor.content);
+    const chunks = await retrieveContext(site.id, latestVisitor.content, 8);
     const decision = await decideReply({ site, history, chunks });
     const metadata = {
       decision: decision.decision,

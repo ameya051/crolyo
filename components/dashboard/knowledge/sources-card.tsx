@@ -46,6 +46,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { KnowledgeSource, Site } from "@/lib/types";
 import { MAX_TEXT_SOURCE_CHARS } from "@/lib/validations/knowledge";
+import posthog from "posthog-js";
 
 type Props = {
   site: Site;
@@ -162,7 +163,16 @@ function SourceRow({
 
   const handleDelete = () => {
     if (!confirm(`Delete "${source.title}"? The agent will stop using it right away.`)) return;
-    run(() => deleteSource(source.id), "Source deleted");
+    startAction(async () => {
+      const result = await deleteSource(source.id);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      posthog.capture("knowledge_source_deleted", { site_id: siteId, source_type: source.type });
+      toast.success("Source deleted");
+      await onChanged();
+    });
   };
 
   const handleReplace = (file: File | undefined) => {

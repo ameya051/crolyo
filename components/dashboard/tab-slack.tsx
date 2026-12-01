@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/dashboard/status-badge";
 import { useSites } from "@/components/dashboard/sites-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import posthog from "posthog-js";
 
 export function TabSlack({ site }: { site: Site }) {
   const { refresh } = useSites();
@@ -55,6 +56,7 @@ export function TabSlack({ site }: { site: Site }) {
         toast.error(data.error);
         return;
       }
+      posthog.capture("slack_disconnected", { site_id: site.id });
       toast.success("Slack workspace disconnected.");
       await refresh();
     } catch {
@@ -152,6 +154,7 @@ export function TabSlack({ site }: { site: Site }) {
               <Button
                 className="h-9 gap-2 px-4"
                 nativeButton={false}
+                onClick={() => posthog.capture("slack_connect_started", { site_id: site.id })}
                 render={<a href={installHref} />}
               >
                 <PlugIcon className="size-4" />
@@ -228,6 +231,10 @@ function ChannelPicker({
         toast.error(data.error ?? "Could not save the channel.");
         return;
       }
+      posthog.capture("slack_channel_saved", {
+        site_id: siteId,
+        requires_invite: data.status === "needs_invite",
+      });
       if (data.status === "needs_invite") {
         toast.warning("One more step in Slack", {
           description: "Invite the Crolyo app to that channel (type /invite @Crolyo there) so your replies reach visitors.",
