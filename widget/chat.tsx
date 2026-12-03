@@ -3,6 +3,7 @@
 import { RealtimeClient } from "@supabase/realtime-js";
 import { render } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { readableTextOn } from "./contrast";
 
 type WidgetConfig = {
   siteId: string;
@@ -67,29 +68,51 @@ function formatTime(value: string): string {
     : new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
+const CROLYO_URL = "https://crolyo.ameyashr.in/?ref=widget";
+
 const styles = `
   :host { all: initial; }
   * { box-sizing:border-box; }
-  .chat { background:#fff; border:1px solid rgba(15,23,42,.12); border-radius:18px; box-shadow:0 20px 55px rgba(15,23,42,.22); color:#172033; font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; overflow:hidden; width:min(360px,calc(100vw - 32px)); }
-  .header { align-items:center; color:#fff; display:flex; gap:10px; min-height:64px; padding:12px 14px; }
-  .avatar { align-items:center; background:rgba(255,255,255,.2); border-radius:999px; display:flex; height:34px; justify-content:center; width:34px; }
-  .title { font-size:14px; font-weight:700; margin:0; } .subtitle { color:rgba(255,255,255,.82); font-size:11px; margin:1px 0 0; }
-  .close { background:transparent; border:0; color:#fff; cursor:pointer; font-size:24px; line-height:1; margin-left:auto; padding:4px; }
-  .messages { background:#f8fafc; display:flex; flex-direction:column; gap:10px; height:290px; overflow:auto; padding:16px; }
-  .bubble { border-radius:15px; max-width:84%; padding:9px 11px; white-space:pre-wrap; word-break:break-word; }
-  .agent { align-self:flex-start; background:#e9edf3; border-top-left-radius:4px; }
-  .visitor { align-self:flex-end; border-bottom-right-radius:4px; color:#fff; }
-  .time { display:block; font-size:10px; margin-top:4px; opacity:.65; }
-  .state { color:#64748b; font-size:12px; margin:auto; text-align:center; }
-  form { align-items:flex-end; border-top:1px solid rgba(15,23,42,.1); display:flex; gap:8px; padding:11px; }
-  textarea { border:1px solid rgba(15,23,42,.16); border-radius:10px; color:#172033; flex:1; font:inherit; max-height:92px; min-height:38px; outline:none; padding:9px 10px; resize:none; }
-  textarea:focus { border-color:var(--crolyo-color); box-shadow:0 0 0 3px color-mix(in srgb,var(--crolyo-color) 18%,transparent); }
-  .send { border:0; border-radius:10px; color:#fff; cursor:pointer; height:38px; padding:0 12px; } .send:disabled { cursor:not-allowed; opacity:.55; }
-  .error { color:#b42318; font-size:11px; margin:0 12px 8px; }
-  .typing { align-items:center; display:flex; gap:4px; padding:12px 13px; }
-  .typing span { animation:crolyo-blink 1.2s infinite ease-in-out; background:#8a94a6; border-radius:999px; height:6px; width:6px; }
+  .chat { animation:crolyo-in .18s ease-out; background:#fff; border:1px solid #e4e4e7; border-radius:16px; box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 40px rgba(0,0,0,.12); color:#18181b; display:flex; flex-direction:column; font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; height:min(560px,calc(100vh - 40px)); overflow:hidden; width:min(380px,calc(100vw - 32px)); -webkit-font-smoothing:antialiased; }
+  .header { align-items:center; border-bottom:1px solid #f4f4f5; display:flex; gap:12px; padding:14px 14px 14px 16px; }
+  .avatar { align-items:center; background:color-mix(in srgb,var(--crolyo-color) 12%,#fff); border-radius:999px; color:var(--crolyo-color); display:flex; flex-shrink:0; font-size:14px; font-weight:600; height:36px; justify-content:center; width:36px; }
+  .heading { min-width:0; }
+  .title { font-size:15px; font-weight:600; letter-spacing:-.01em; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .subtitle { align-items:center; color:#71717a; display:flex; font-size:12px; gap:6px; margin:1px 0 0; }
+  .dot { background:#22c55e; border-radius:999px; height:6px; width:6px; }
+  .dot.off { background:#a1a1aa; }
+  .close { align-items:center; background:transparent; border:0; border-radius:8px; color:#71717a; cursor:pointer; display:flex; height:32px; justify-content:center; margin-left:auto; transition:background .15s,color .15s; width:32px; }
+  .close:hover { background:#f4f4f5; color:#18181b; }
+  .close:focus-visible, .send:focus-visible, .footer a:focus-visible { outline:2px solid var(--crolyo-color); outline-offset:2px; }
+  .close svg { height:18px; width:18px; }
+  .messages { display:flex; flex:1; flex-direction:column; overflow-y:auto; padding:16px; }
+  .row { display:flex; flex-direction:column; margin-top:12px; max-width:82%; }
+  .row:first-child { margin-top:0; }
+  .row.grouped { margin-top:3px; }
+  .row.agent { align-self:flex-start; align-items:flex-start; }
+  .row.visitor { align-self:flex-end; align-items:flex-end; }
+  .bubble { border-radius:18px; padding:9px 13px; white-space:pre-wrap; word-break:break-word; }
+  .agent .bubble { background:#f4f4f5; border-bottom-left-radius:6px; color:#18181b; }
+  .visitor .bubble { background:var(--crolyo-color); border-bottom-right-radius:6px; color:var(--crolyo-on-color); }
+  .time { color:#a1a1aa; font-size:11px; margin:4px 4px 0; }
+  .error { color:#dc2626; font-size:12px; margin:0 16px 8px; }
+  .typing { align-items:center; display:flex; gap:4px; height:38px; }
+  .typing span { animation:crolyo-blink 1.2s infinite ease-in-out; background:#a1a1aa; border-radius:999px; height:6px; width:6px; }
   .typing span:nth-child(2) { animation-delay:.15s; } .typing span:nth-child(3) { animation-delay:.3s; }
-  @keyframes crolyo-blink { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }
+  form { padding:0 12px; }
+  .composer { align-items:flex-end; background:#fff; border:1px solid #e4e4e7; border-radius:14px; display:flex; gap:8px; padding:6px 6px 6px 14px; transition:border-color .15s,box-shadow .15s; }
+  .composer:focus-within { border-color:color-mix(in srgb,var(--crolyo-color) 60%,#e4e4e7); box-shadow:0 0 0 3px color-mix(in srgb,var(--crolyo-color) 14%,transparent); }
+  textarea { background:transparent; border:0; color:#18181b; flex:1; font:inherit; line-height:20px; max-height:96px; outline:none; padding:6px 0; resize:none; }
+  textarea::placeholder { color:#a1a1aa; }
+  .send { align-items:center; background:var(--crolyo-color); border:0; border-radius:999px; color:var(--crolyo-on-color); cursor:pointer; display:flex; flex-shrink:0; height:32px; justify-content:center; transition:opacity .15s; width:32px; }
+  .send:disabled { cursor:not-allowed; opacity:.35; }
+  .send svg { height:16px; width:16px; }
+  .footer { color:#a1a1aa; font-size:11px; padding:8px 0 10px; text-align:center; }
+  .footer a { color:#71717a; font-weight:600; text-decoration:none; }
+  .footer a:hover { color:#18181b; }
+  @keyframes crolyo-blink { 0%,80%,100% { opacity:.3; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }
+  @keyframes crolyo-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .chat, .typing span { animation:none; } }
 `;
 
 function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
@@ -102,6 +125,7 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
   const [typing, setTyping] = useState(false);
   const typingTimerRef = useRef<number | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef<WidgetSession | null>(null);
 
   const stopTyping = useCallback(() => {
@@ -220,6 +244,14 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
     if (container) container.scrollTop = container.scrollHeight;
   }, [messages, typing]);
 
+  // Grow the textarea with its content; CSS max-height caps it at ~4 lines.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [input]);
+
   async function sendMessage(event: Event) {
     event.preventDefault();
     if (!session || !input.trim() || sending) return;
@@ -241,30 +273,73 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       setError(caught instanceof Error ? caught.message : "Could not send message.");
     } finally {
       setSending(false);
+      // The textarea is disabled while sending, which drops focus; restore it.
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     }
   }
 
+  function onComposerKeyDown(event: KeyboardEvent) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) void sendMessage(event);
+  }
+
+  const online = status.startsWith("Typically");
+  const initial = config.name.trim().charAt(0).toUpperCase() || "?";
+  const side = (message: WidgetMessage) => (message.senderType === "visitor" ? "visitor" : "agent");
+
   return (
-    <section class="chat" style={{ "--crolyo-color": config.primaryColor } as Record<string, string>} aria-label={`Chat with ${config.name}`}>
-      <header class="header" style={{ backgroundColor: config.primaryColor }}>
-        <span class="avatar" aria-hidden="true">⌁</span>
-        <div><p class="title">{config.name}</p><p class="subtitle">{status}</p></div>
-        <button class="close" type="button" aria-label="Close chat" onClick={onClose}>×</button>
+    <section
+      class="chat"
+      style={{ "--crolyo-color": config.primaryColor, "--crolyo-on-color": readableTextOn(config.primaryColor) } as Record<string, string>}
+      aria-label={`Chat with ${config.name}`}
+    >
+      <header class="header">
+        <span class="avatar" aria-hidden="true">{initial}</span>
+        <div class="heading">
+          <p class="title">{config.name}</p>
+          <p class="subtitle"><span class={online ? "dot" : "dot off"} aria-hidden="true" />{status}</p>
+        </div>
+        <button class="close" type="button" aria-label="Close chat" onClick={onClose}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </header>
       <div class="messages" ref={messagesRef} aria-live="polite">
-        {messages.length === 0 ? <div class="bubble agent">{config.welcomeMessage}</div> : null}
-        {messages.map((message) => (
-          <div key={message.id} class={`bubble ${message.senderType === "visitor" ? "visitor" : "agent"}`} style={message.senderType === "visitor" ? { backgroundColor: config.primaryColor } : undefined}>
-            {message.content}<time class="time">{formatTime(message.createdAt)}</time>
+        {messages.length === 0 ? <div class="row agent"><div class="bubble">{config.welcomeMessage}</div></div> : null}
+        {messages.map((message, index) => {
+          const grouped = index > 0 && side(messages[index - 1]) === side(message);
+          const lastInGroup = index === messages.length - 1 || side(messages[index + 1]) !== side(message);
+          return (
+            <div key={message.id} class={`row ${side(message)}${grouped ? " grouped" : ""}`}>
+              <div class="bubble">{message.content}</div>
+              {lastInGroup ? <time class="time">{formatTime(message.createdAt)}</time> : null}
+            </div>
+          );
+        })}
+        {typing ? (
+          <div class={`row agent${messages.length > 0 && side(messages[messages.length - 1]) === "agent" ? " grouped" : ""}`}>
+            <div class="bubble typing" aria-label="Typing"><span /><span /><span /></div>
           </div>
-        ))}
-        {typing ? <div class="bubble agent typing" aria-label="Typing"><span /><span /><span /></div> : null}
+        ) : null}
       </div>
       {error ? <p class="error" role="alert">{error}</p> : null}
       <form onSubmit={sendMessage}>
-        <textarea value={input} onInput={(event) => setInput((event.target as HTMLTextAreaElement).value)} maxLength={2000} placeholder="Type a message…" aria-label="Message" disabled={!session || sending} />
-        <button class="send" type="submit" style={{ backgroundColor: config.primaryColor }} disabled={!session || sending || !input.trim()}>{sending ? "…" : "Send"}</button>
+        <div class="composer">
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={input}
+            onInput={(event) => setInput((event.target as HTMLTextAreaElement).value)}
+            onKeyDown={onComposerKeyDown}
+            maxLength={2000}
+            placeholder="Write a message…"
+            aria-label="Message"
+            disabled={!session || sending}
+          />
+          <button class="send" type="submit" aria-label="Send message" disabled={!session || sending || !input.trim()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          </button>
+        </div>
       </form>
+      <p class="footer">Made by <a href={CROLYO_URL} target="_blank" rel="noopener">Crolyo</a></p>
     </section>
   );
 }
