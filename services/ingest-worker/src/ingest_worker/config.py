@@ -4,9 +4,16 @@ import socket
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from ingest_worker.healthcheck import DEFAULT_HEARTBEAT_PATH
+
 
 def _default_worker_id() -> str:
     return f"{socket.gethostname()}-{os.getpid()}"
+
+
+def format_megabytes(size: int) -> str:
+    """A byte limit as shown to site owners, e.g. 3145728 -> "3 MB"."""
+    return f"{size / (1024 * 1024):g} MB"
 
 
 class Settings(BaseSettings):
@@ -37,7 +44,7 @@ class Settings(BaseSettings):
     poll_interval_seconds: float = 5.0
     schedule_interval_seconds: float = 60.0
     shutdown_grace_seconds: float = 90.0
-    heartbeat_path: str = "/tmp/ingest-worker-heartbeat"  # noqa: S108 - container-local liveness file
+    heartbeat_path: str = DEFAULT_HEARTBEAT_PATH
 
     max_crawl_pages: int = 20
     crawl_concurrency: int = 3

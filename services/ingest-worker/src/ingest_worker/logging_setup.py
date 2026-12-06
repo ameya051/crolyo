@@ -7,8 +7,9 @@ from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 
-_posthog_logger_provider: LoggerProvider | None = None
+log = structlog.get_logger()
 posthog_log = logging.getLogger("crolyo.posthog")
+_posthog_logger_provider: LoggerProvider | None = None
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -68,6 +69,3 @@ def shutdown_posthog_logging() -> None:
         _posthog_logger_provider.shutdown()
     except Exception as error:
         log.warning("posthog.logging.shutdown_failed", error=type(error).__name__)
-
-
-log = structlog.get_logger()

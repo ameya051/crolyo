@@ -56,6 +56,28 @@ def _inside(obj: dict[str, Any], bbox: tuple[float, float, float, float]) -> boo
     )
 
 
+def _pdfium_page_text(pdf: Any, index: int) -> str:
+    page = pdf[index]
+    textpage = page.get_textpage()
+    try:
+        return str(textpage.get_text_range())
+    finally:
+        textpage.close()
+        page.close()
+
+
+def _split_tables(plumber_page: Any) -> tuple[str, list[str]] | None:
+    """For a page with tables: its text outside the tables (so cells aren't
+    duplicated) and the tables as Markdown. None when the page has no tables."""
+    found = plumber_page.find_tables()
+    if not found:
+        return None
+    boxes = [table.bbox for table in found]
+    outside = plumber_page.filter(lambda obj: not any(_inside(obj, box) for box in boxes))
+    tables = [md for md in (_markdown_table(table.extract()) for table in found) if md]
+    return outside.extract_text() or "", tables
+
+
 def extract_pdf(data: bytes, title: str) -> ExtractedDocument:
     try:
         pdf = pypdfium2.PdfDocument(data)
@@ -70,26 +92,8 @@ def extract_pdf(data: bytes, title: str) -> ExtractedDocument:
     plumber = pdfplumber.open(io.BytesIO(data)) if page_count <= MAX_PDF_PAGES_FOR_TABLES else None
     try:
         for index in range(page_count):
-            page = pdf[index]
-            textpage = page.get_textpage()
-            text = textpage.get_text_range()
-            textpage.close()
-            page.close()
-
-            tables: list[str] = []
-            if plumber is not None:
-                plumber_page = plumber.pages[index]
-                found = plumber_page.find_tables()
-                if found:
-                    # Use pdfplumber's text outside the tables so table cells
-                    # aren't duplicated, then render tables as Markdown.
-                    bboxes = [table.bbox for table in found]
-
-                    def outside_tables(obj: dict[str, Any], boxes: list[Any] = bboxes) -> bool:
-                        return not any(_inside(obj, bbox) for bbox in boxes)
-
-                    text = plumber_page.filter(outside_tables).extract_text() or ""
-                    tables = [md for md in (_markdown_table(table.extract()) for table in found) if md]
+            split = _split_tables(plumber.pages[index]) if plumber is not None else None
+            text, tables = split if split is not None else (_pdfium_page_text(pdf, index), [])
 
             body = clean_text(text)
             total_chars += len(body) + sum(len(table) for table in tables)
@@ -152,16 +156,20 @@ def extract_docx(data: bytes, title: str) -> ExtractedDocument:
     return ExtractedDocument(title=title, markdown=markdown)
 
 
-def decode_text(data: bytes) -> str:
+def guess_text(data: bytes) -> str | None:
+    """Decodes UTF-8, or else the most likely encoding. None if nothing fits."""
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         best = from_bytes(data).best()
-        if best is None:
-            raise PermanentSyncError(
-                "This text file's encoding couldn't be detected. Save it as UTF-8."
-            ) from None
-        return str(best)
+        return str(best) if best is not None else None
+
+
+def decode_text(data: bytes) -> str:
+    text = guess_text(data)
+    if text is None:
+        raise PermanentSyncError("This text file's encoding couldn't be detected. Save it as UTF-8.")
+    return text
 
 
 def extract_file(data: bytes, file_name: str) -> ExtractedDocument:

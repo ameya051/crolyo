@@ -3,9 +3,9 @@ import pytest
 import respx
 
 from ingest_worker import safe_fetch
-from ingest_worker.crawl import crawl
+from ingest_worker.crawl import CrawlLimits, crawl
 from ingest_worker.errors import PermanentSyncError
-from ingest_worker.plan import StoredPage
+from ingest_worker.plan import Page
 
 
 @pytest.fixture(autouse=True)
@@ -24,19 +24,14 @@ def html(title: str, body: str, links: list[str] | None = None) -> str:
     )
 
 
-async def run(
-    start: str, previous: dict[str, StoredPage] | None = None, follow: bool = True, max_pages: int = 20
-):
+async def run(start: str, previous: dict[str, Page] | None = None, follow: bool = True, max_pages: int = 20):
     async with httpx.AsyncClient() as client:
         return await crawl(
             client,
             start,
             previous or {},
             follow_links=follow,
-            max_pages=max_pages,
-            concurrency=3,
-            request_timeout=5,
-            max_bytes=1_000_000,
+            limits=CrawlLimits(max_pages=max_pages, concurrency=3, request_timeout=5, max_bytes=1_000_000),
         )
 
 
@@ -66,6 +61,20 @@ async def test_crawl_follows_same_site_links_and_classifies_outcomes() -> None:
 
 
 @respx.mock
+async def test_undecodable_sub_page_does_not_fail_the_crawl() -> None:
+    respx.get("https://acme.com/help").mock(
+        return_value=httpx.Response(200, html=html("Help", LONG, ["/raw"]))
+    )
+    respx.get("https://acme.com/raw").mock(
+        return_value=httpx.Response(
+            200, content=bytes(range(256)) * 4, headers={"content-type": "text/plain"}
+        )
+    )
+    outcomes = {outcome.url: outcome.kind for outcome in await run("https://acme.com/help")}
+    assert outcomes == {"https://acme.com/help": "ok", "https://acme.com/raw": "ok"}
+
+
+@respx.mock
 async def test_single_page_mode_does_not_follow_links() -> None:
     respx.get("https://acme.com/help").mock(return_value=httpx.Response(200, html=html("Help", LONG, ["/a"])))
     a = respx.get("https://acme.com/a").mock(return_value=httpx.Response(200))
@@ -88,7 +97,7 @@ async def test_page_cap_is_respected() -> None:
 @respx.mock
 async def test_conditional_requests_and_crawling_through_unchanged_pages() -> None:
     previous = {
-        "https://acme.com/help": StoredPage(
+        "https://acme.com/help": Page(
             "https://acme.com/help", "Help", '"abc"', None, "h", ["https://acme.com/a"], None
         ),
     }

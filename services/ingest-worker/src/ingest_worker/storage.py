@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 import httpx
 
-from ingest_worker.config import Settings
+from ingest_worker.config import Settings, format_megabytes
 from ingest_worker.errors import PermanentSyncError, TransientSyncError
 
 BUCKET = "knowledge-files"
@@ -31,7 +31,7 @@ class Storage:
         if response.status_code >= 400:
             raise TransientSyncError("The uploaded file couldn't be downloaded.")
         if len(response.content) > self._max_bytes:
-            raise PermanentSyncError("Files can be up to 20 MB.")
+            raise PermanentSyncError(f"Files can be up to {format_megabytes(self._max_bytes)}.")
         return response.content
 
     async def delete(self, paths: list[str]) -> None:
