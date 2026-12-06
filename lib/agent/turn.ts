@@ -138,6 +138,8 @@ export async function runTurn(input: {
   let searchCount = 0;
   const metadata: Record<string, unknown> = {};
   if (fault) metadata.fault = fault;
+  // Rethrown after the run is recorded, so /reply answers 5xx and the widget calls /handoff.
+  let escalationFailure: unknown = null;
 
   try {
     const final = await agentGraph.invoke(
@@ -185,6 +187,7 @@ export async function runTurn(input: {
         message = result.message ?? null;
       } catch (escalationError) {
         logger.error("agent.turn.escalation_failed", escalationError, { conversationId, runId });
+        escalationFailure = escalationError;
       }
     }
   } finally {
@@ -229,6 +232,7 @@ export async function runTurn(input: {
     deps.finishRun(runId, update).catch((error) => logger.error("agent.run.finish_failed", error, { runId })),
     deps.insertSteps(runId, trace.steps).catch((error) => logger.error("agent.run.steps_failed", error, { runId })),
   ]);
+  if (escalationFailure) throw escalationFailure;
 
   return { outcome: outcome ?? "skipped", runId, reason, message };
 }

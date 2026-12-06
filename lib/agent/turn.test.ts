@@ -250,6 +250,33 @@ describe("runTurn: limits and timeouts", () => {
     expect(eventsOf(world, "stream_abort")).toHaveLength(1);
     expect(world.replies).toHaveLength(0);
   });
+
+  it("keeps the total cap while escalate_to_human arguments are still streaming", async () => {
+    const { deps, world } = createFakeDeps({
+      script: [
+        {
+          tool: "escalate_to_human",
+          args: { reason: "high_risk", summary: "Disputed charge.", reply: "Bringing in a teammate." },
+          chunkDelayMs: 100,
+        },
+      ],
+    });
+    const result = await run(deps, { ...fast, firstTextTimeoutMs: 150, totalTimeoutMs: 400 });
+
+    expect(result).toMatchObject({ outcome: "escalated", reason: "agent_error" });
+    expect(world.runs.get("visitor-1")!.update!.metadata).toMatchObject({ cause: "total_timeout" });
+  });
+
+  it("rejects, after recording the run, when the fallback handoff also fails", async () => {
+    const { deps, world } = createFakeDeps({ script: [{ error: serverError() }, { error: serverError() }] });
+    const dbError = new Error("mode update rejected");
+    deps.escalate = async () => {
+      throw dbError;
+    };
+
+    await expect(run(deps)).rejects.toBe(dbError);
+    expect(world.runs.get("visitor-1")!.update).toMatchObject({ status: "failed", reason: "agent_error" });
+  });
 });
 
 describe("runTurn: one turn per message", () => {

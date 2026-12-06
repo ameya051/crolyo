@@ -70,7 +70,8 @@ const REPLY_LIVENESS_MS = 15_000;
 /** /handoff attempts, roughly 10s in all, in case the crash was a brief outage. */
 const HANDOFF_RETRY_DELAYS_MS = [0, 3_000, 6_000];
 
-type Liveness = { reset: () => void; cancel: () => void };
+/** One /reply's watchdog. `reset` takes the stream id when a delta pushed it back. */
+type Liveness = { reset: (streamId?: string) => void; cancel: () => void };
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -186,8 +187,8 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
   }, [refetchMessages, stopTyping]);
 
   /** A delta or status event: the turn is alive, so push back every liveness deadline. */
-  const signsOfLife = useCallback(() => {
-    for (const liveness of livenessRef.current) liveness.reset();
+  const signsOfLife = useCallback((streamId?: string) => {
+    for (const liveness of livenessRef.current) liveness.reset(streamId);
   }, []);
 
   const storedSession = useMemo(() => readSession(config.siteId), [config.siteId]);
@@ -254,8 +255,9 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       })
       .on("broadcast", { event: "delta" }, (payload) => {
         if (!active) return;
-        signsOfLife();
-        setDraft((current) => applyDelta(current, payload.payload as DeltaPayload));
+        const delta = payload.payload as DeltaPayload;
+        signsOfLife(typeof delta?.stream_id === "string" ? delta.stream_id : undefined);
+        setDraft((current) => applyDelta(current, delta));
       })
       .on("broadcast", { event: "stream_abort" }, (payload) => {
         if (!active) return;
@@ -317,7 +319,12 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
         });
         // A 4xx won't succeed on retry either.
         if (response.status < 500) {
-          const payload = (await response.json().catch(() => null)) as { message?: WidgetMessage | null } | null;
+          const payload = (await response.json().catch(() => null)) as {
+            message?: WidgetMessage | null;
+            skipped?: string;
+          } | null;
+          // The turn saved its answer but both the broadcast and /reply's response were lost.
+          if (payload?.skipped === "answered") refetchMessages();
           return payload?.message ?? null;
         }
       } catch {
@@ -340,8 +347,11 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
 
     const controller = new AbortController();
     let timer = 0;
+    // Streams that sent deltas during this turn, so a failed turn can drop its draft.
+    const streams = new Set<string>();
     const liveness: Liveness = {
-      reset: () => {
+      reset: (streamId) => {
+        if (streamId) streams.add(streamId);
         window.clearTimeout(timer);
         timer = window.setTimeout(() => controller.abort(), REPLY_LIVENESS_MS);
       },
@@ -374,7 +384,12 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       livenessRef.current.delete(liveness);
     }
 
-    if (failed) saved = await requestHandoff(token, visitorMessageId);
+    if (failed) {
+      // A server that died mid-stream never sends stream_abort, and the handoff
+      // message has its own id, so nothing else would clear the half-written reply.
+      setDraft((current) => (current && streams.has(current.streamId) ? null : current));
+      saved = await requestHandoff(token, visitorMessageId);
+    }
     // The server returns the message it saved, so a missed broadcast costs
     // nothing (appendMessage ignores one that already arrived).
     if (saved) {

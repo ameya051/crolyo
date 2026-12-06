@@ -161,9 +161,9 @@ security definer
 set search_path = ''
 as $$
   update public.agent_steps
-     set input = null, output = null
+     set input = null, output = null, error = null
    where started_at < now() - interval '30 days'
-     and (input is not null or output is not null);
+     and (input is not null or output is not null or error is not null);
 
   update public.agent_runs
      set reply = null, metadata = null, error = null, content_purged_at = now()

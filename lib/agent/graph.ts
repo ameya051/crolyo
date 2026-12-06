@@ -241,7 +241,10 @@ async function callModelOnce(turn: TurnContext, input: BaseMessage[], config: Ru
 
       const firstCall = accumulated.tool_calls?.[0];
       const toolName = firstCall?.name || accumulated.tool_call_chunks?.[0]?.name;
-      if (toolName === ESCALATE_TOOL) turn.onFinalizing();
+      // An escalation streams no reply text, so the first-text deadline no
+      // longer applies. The total one stays until the `escalate` node runs:
+      // the arguments may still stall or fail validation.
+      if (toolName === ESCALATE_TOOL) turn.onFirstText();
       if (toolName !== RESPOND_TOOL) continue;
       if (!turn.streamer.started && !modeCheck) {
         modeCheck = turn.deps.loadMode(turn.conversationId);
