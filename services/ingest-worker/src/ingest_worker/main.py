@@ -15,11 +15,25 @@ from ingest_worker import db
 from ingest_worker.config import Settings
 from ingest_worker.embed import Embedder
 from ingest_worker.errors import SyncError, TransientSyncError
-from ingest_worker.logging_setup import configure_logging, log
+from ingest_worker.logging_setup import (
+    configure_logging,
+    configure_posthog_logging,
+    log,
+    posthog_log,
+    shutdown_posthog_logging,
+)
 from ingest_worker.pipeline import Deps, sync_source
 from ingest_worker.storage import Storage
 
 CHANNEL = "knowledge_jobs"
+
+
+def _as_sync_error(error: Exception, job: db.Job) -> SyncError:
+    """Unexpected exceptions become a generic retryable error the owner can see."""
+    if isinstance(error, SyncError):
+        return error
+    log.exception("job.crashed", job_id=str(job.id), source_id=str(job.source_id))
+    return TransientSyncError("Something went wrong while syncing. We'll try again.")
 
 
 class Worker:
@@ -40,9 +54,13 @@ class Worker:
             Embedder(settings, self.http),
             Storage(settings, self.http),
         )
-        self.wake = asyncio.Event()
+        self.wake = asyncio.Event()  # set on NOTIFY, a finished job, or stop()
         self.stopping = asyncio.Event()
         self.running: dict[asyncio.Task[None], db.Job] = {}
+
+    def stop(self) -> None:
+        self.stopping.set()
+        self.wake.set()
 
     def heartbeat(self) -> None:
         Path(self.settings.heartbeat_path).touch()
@@ -68,7 +86,10 @@ class Worker:
         while not self.stopping.is_set():
             try:
                 async with self.pool.connection() as conn:
+                    exhausted = await db.fail_exhausted_jobs(conn, self.settings.max_attempts)
                     queued = await db.enqueue_due_syncs(conn)
+                if exhausted:
+                    log.warning("worker.schedule.failed_exhausted", count=exhausted)
                 if queued:
                     log.info("worker.schedule.enqueued", count=queued)
             except Exception as error:
@@ -89,6 +110,7 @@ class Worker:
     async def run_job(self, job: db.Job) -> None:
         settings = self.settings
         lease = asyncio.create_task(self.keep_lease(job))
+        ids = {"job_id": str(job.id), "source_id": str(job.source_id)}
         try:
             async with self.pool.connection() as conn:
                 try:
@@ -96,11 +118,7 @@ class Worker:
                         self.deps, conn, job, final_attempt=job.attempts >= settings.max_attempts
                     )
                 except Exception as exc:
-                    if isinstance(exc, SyncError):
-                        error = exc
-                    else:
-                        log.exception("job.crashed", job_id=str(job.id), source_id=str(job.source_id))
-                        error = TransientSyncError("Something went wrong while syncing. We'll try again.")
+                    error = _as_sync_error(exc, job)
                     retry = await db.fail_job(
                         conn,
                         job,
@@ -111,16 +129,15 @@ class Worker:
                     )
                     log.warning(
                         "job.failed",
-                        job_id=str(job.id),
-                        source_id=str(job.source_id),
+                        **ids,
                         retryable=error.retryable,
                         will_retry=retry,
                         reason=error.user_message,
                     )
-                else:
-                    await db.complete_job(conn, job, settings.worker_id)
-                    log.info("job.completed", job_id=str(job.id), source_id=str(job.source_id))
-                    posthog_log.info("knowledge_sync_completed", extra={"job_kind": job.kind.value})
+                    return
+                await db.complete_job(conn, job, settings.worker_id)
+            log.info("job.completed", **ids)
+            posthog_log.info("knowledge_sync_completed", extra={"job_kind": job.kind.value})
         finally:
             lease.cancel()
             self.wake.set()  # free slot: try to claim more
@@ -142,7 +159,7 @@ class Worker:
         await self.pool.open(wait=True)
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.add_signal_handler(sig, self.stopping.set)
+            loop.add_signal_handler(sig, self.stop)
 
         background = [asyncio.create_task(self.listen()), asyncio.create_task(self.schedule())]
         log.info(
@@ -152,24 +169,16 @@ class Worker:
         try:
             while not self.stopping.is_set():
                 self.heartbeat()
+                # Clear before claiming so a wake-up that arrives mid-claim isn't lost.
+                self.wake.clear()
                 try:
                     await self.claim_available()
                 except Exception as error:
                     log.error("worker.claim.failed", error=type(error).__name__)
-                self.wake.clear()
                 with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._wait_for_wake(), self.settings.poll_interval_seconds)
+                    await asyncio.wait_for(self.wake.wait(), self.settings.poll_interval_seconds)
         finally:
             await self.shutdown(background)
-
-    async def _wait_for_wake(self) -> None:
-        wake = asyncio.create_task(self.wake.wait())
-        stop = asyncio.create_task(self.stopping.wait())
-        try:
-            await asyncio.wait({wake, stop}, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            wake.cancel()
-            stop.cancel()
 
     async def shutdown(self, background: list[asyncio.Task[None]]) -> None:
         log.info("worker.stopping", running=len(self.running))

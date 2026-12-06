@@ -272,7 +272,8 @@ async def test_exhausted_expired_jobs_fail_the_source(conn: db.Conn) -> None:
     await conn.execute(
         "update public.knowledge_jobs set attempts = 3, locked_until = now() - interval '1 second'"
     )
-    assert await db.claim_job(conn, "w2", 300, 3) is None
+    assert await db.claim_job(conn, "w2", 300, 3) is None  # no attempts left to claim
+    assert await db.fail_exhausted_jobs(conn, 3) == 1
 
     cursor = await conn.execute(
         "select status, locked_by, finished_at from public.knowledge_jobs where id = %s", (job.id,)

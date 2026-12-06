@@ -1,18 +1,18 @@
 from datetime import UTC, datetime
 
 from ingest_worker.chunk import chunk_document, content_hash
-from ingest_worker.plan import PageOutcome, StoredChunk, StoredPage, plan_version, with_embeddings
+from ingest_worker.plan import Chunk, Page, PageOutcome, plan_version
 
 MODEL = "voyageai/voyage-4-large"
 NOW = datetime(2026, 11, 1, tzinfo=UTC)
 FAQ = "## Shipping\nWe ship to over 40 countries.\n\n## Refunds\nRefunds within 30 days of purchase."
 
 
-def stored_page(url: str, title: str, markdown: str, *, embedded: bool = True) -> StoredPage:
-    page = StoredPage(url, title, '"v1"', None, content_hash(title, markdown), [], None)
+def stored_page(url: str, title: str, markdown: str, *, embedded: bool = True) -> Page:
+    page = Page(url, title, '"v1"', None, content_hash(title, markdown), [], None)
     for draft in chunk_document(markdown, title):
         page.chunks.append(
-            StoredChunk(
+            Chunk(
                 url,
                 draft.title,
                 draft.content,
@@ -24,6 +24,10 @@ def stored_page(url: str, title: str, markdown: str, *, embedded: bool = True) -
     return page
 
 
+def missing_indexes(plan) -> list[int]:
+    return [chunk.chunk_index for chunk in plan.missing_embeddings]
+
+
 def ok(url: str, title: str, markdown: str) -> PageOutcome:
     return PageOutcome(url, "ok", http_status=200, title=title, markdown=markdown, etag='"v2"')
 
@@ -32,7 +36,7 @@ def test_first_sync_chunks_everything_and_needs_embeddings() -> None:
     plan = plan_version([ok("https://a.com/faq", "FAQ", FAQ)], {}, {}, MODEL, NOW)
     assert len(plan.pages) == 1
     assert len(plan.chunks) == 2
-    assert plan.missing_embeddings == [0, 1]
+    assert missing_indexes(plan) == [0, 1]
     assert [chunk.chunk_index for chunk in plan.chunks] == [0, 1]
 
 
@@ -40,7 +44,7 @@ def test_unchanged_page_carries_chunks_and_embeddings_over() -> None:
     previous = {"https://a.com/faq": stored_page("https://a.com/faq", "FAQ", FAQ)}
     plan = plan_version([ok("https://a.com/faq", "FAQ", FAQ)], previous, {}, MODEL, NOW)
     assert plan.reused_pages == 1 and plan.changed_pages == 0
-    assert plan.missing_embeddings == []
+    assert missing_indexes(plan) == []
     assert plan.pages[0].etag == '"v2"'
 
 
@@ -49,7 +53,7 @@ def test_not_modified_page_is_carried_over_without_refetching_content() -> None:
     plan = plan_version(
         [PageOutcome("https://a.com/faq", "not_modified", http_status=304)], previous, {}, MODEL, NOW
     )
-    assert len(plan.chunks) == 2 and plan.missing_embeddings == []
+    assert len(plan.chunks) == 2 and missing_indexes(plan) == []
     assert plan.pages[0].last_status == 304
     assert plan.pages[0].etag == '"v1"'
 
@@ -63,7 +67,7 @@ def test_editing_one_paragraph_only_needs_that_chunk_embedded() -> None:
     )
     assert plan.changed_pages == 1
     assert len(plan.chunks) == 2
-    assert plan.missing_embeddings == [1]  # only the Refunds chunk changed
+    assert missing_indexes(plan) == [1]  # only the Refunds chunk changed
     assert plan.chunks[0].embedding == previous_page.chunks[0].embedding
 
 
@@ -114,7 +118,7 @@ def test_embedding_model_change_marks_old_vectors_for_reembedding() -> None:
     plan = plan_version(
         [ok("https://a.com/faq", "FAQ", FAQ)], previous, {}, "openai/text-embedding-3-large", NOW
     )
-    assert plan.missing_embeddings == [0, 1]
+    assert missing_indexes(plan) == [0, 1]
     assert all(chunk.embedding_model is None for chunk in plan.chunks)
 
 
@@ -123,9 +127,18 @@ def test_non_url_sources_store_no_page_url_on_chunks() -> None:
     assert all(chunk.page_url is None for chunk in plan.chunks)
 
 
-def test_with_embeddings_fills_only_the_given_indices() -> None:
+def test_fill_embeddings_sets_only_the_given_chunks() -> None:
     plan = plan_version([ok("https://a.com/faq", "FAQ", FAQ)], {}, {}, MODEL, NOW)
-    filled = with_embeddings(plan, {1: "[1,2,3,4]"}, MODEL)
-    assert filled.chunks[0].embedding is None
-    assert filled.chunks[1].embedding == "[1,2,3,4]"
-    assert filled.missing_embeddings == [0]
+    plan.fill_embeddings([plan.chunks[1]], ["[1,2,3,4]"], MODEL)
+    assert plan.chunks[0].embedding is None
+    assert plan.chunks[1].embedding == "[1,2,3,4]" and plan.chunks[1].embedding_model == MODEL
+    assert missing_indexes(plan) == [0]
+
+
+def test_carrying_chunks_over_does_not_touch_the_previous_version() -> None:
+    previous_page = stored_page("https://a.com/faq", "FAQ", FAQ, embedded=False)
+    plan = plan_version(
+        [ok("https://a.com/faq", "FAQ", FAQ)], {"https://a.com/faq": previous_page}, {}, MODEL, NOW
+    )
+    plan.fill_embeddings(plan.missing_embeddings, ["[1]", "[2]"], MODEL)
+    assert all(chunk.embedding is None for chunk in previous_page.chunks)

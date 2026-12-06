@@ -233,6 +233,7 @@ using the links stored with the previous copy.
   attempts+1   │    ▼                                           │   backoff 1m → 5m → 30m
                │  running ── lease expired ──▶ another worker   │ complete_job with rerun_requested:
                │    │                          reclaims it      │   attempts=0, NOTIFY
+               │    │                          (no attempts left: scheduler's fail_exhausted_jobs fails it)
                │    ├── success ─────────────▶ done             │ SIGTERM release_job:
                │    ├── SyncError / crash ──────────────────────┤   attempts-1 (attempt not counted)
                │    └── permanent / out of attempts ─▶ failed (source.status = 'failed')

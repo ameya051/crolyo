@@ -5,10 +5,12 @@ import sys
 import time
 
 MAX_AGE_SECONDS = 120
+# Kept here (not in config.py) so the health check doesn't import pydantic.
+DEFAULT_HEARTBEAT_PATH = "/tmp/ingest-worker-heartbeat"  # noqa: S108 - container-local liveness file
 
 
 def main() -> int:
-    path = os.environ.get("HEARTBEAT_PATH", "/tmp/ingest-worker-heartbeat")  # noqa: S108
+    path = os.environ.get("HEARTBEAT_PATH", DEFAULT_HEARTBEAT_PATH)
     try:
         age = time.time() - os.path.getmtime(path)
     except OSError:

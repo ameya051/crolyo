@@ -71,7 +71,9 @@ flowchart TB
   weekly.
 - **Queue:** `db.claim_job()` uses `FOR UPDATE SKIP LOCKED` with a
   5-minute lease that is renewed every minute. A crashed worker's job is
-  re-claimed when its lease expires. Running several workers is safe.
+  re-claimed when its lease expires; if that was its last attempt, the
+  scheduler fails it instead (`db.fail_exhausted_jobs()`). Running several
+  workers is safe.
 
 Supported files: PDF (text layer; scanned PDFs are rejected with a clear
 message), DOCX, TXT and Markdown, up to 20 MB.

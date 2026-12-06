@@ -7,9 +7,10 @@ Pure logic (no I/O) so the re-index rules are easy to test:
   * transient failure -> keep the previous copy, marked stale
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from ingest_worker.chunk import chunk_document, content_hash
 
@@ -29,17 +30,18 @@ class PageOutcome:
 
 
 @dataclass
-class StoredChunk:
+class Chunk:
     page_url: str | None
     title: str
     content: str
     content_hash: str
-    embedding: str | None
-    embedding_model: str | None
+    embedding: str | None = None
+    embedding_model: str | None = None
+    chunk_index: int = 0
 
 
 @dataclass
-class StoredPage:
+class Page:
     url: str
     title: str | None
     etag: str | None
@@ -47,156 +49,99 @@ class StoredPage:
     content_hash: str
     links: list[str]
     stale_since: datetime | None
-    chunks: list[StoredChunk] = field(default_factory=list)
-
-
-@dataclass
-class NewPage:
-    url: str
-    title: str | None
-    etag: str | None
-    last_modified: str | None
-    content_hash: str
-    links: list[str]
-    last_status: int | None
-    stale_since: datetime | None
-
-
-@dataclass
-class NewChunk:
-    page_url: str | None
-    title: str
-    content: str
-    content_hash: str
-    chunk_index: int
-    embedding: str | None
-    embedding_model: str | None
+    last_status: int | None = None
+    # Only filled for pages loaded from the live version; a plan keeps its
+    # chunks in VersionPlan.chunks so they can be numbered across the source.
+    chunks: list[Chunk] = field(default_factory=list)
 
 
 @dataclass
 class VersionPlan:
-    pages: list[NewPage]
-    chunks: list[NewChunk]
-    attempted: int
-    transient_failures: int
-    changed_pages: int
-    reused_pages: int
+    pages: list[Page] = field(default_factory=list)
+    chunks: list[Chunk] = field(default_factory=list)
+    attempted: int = 0
+    transient_failures: int = 0
+    changed_pages: int = 0
+    reused_pages: int = 0
 
     @property
-    def missing_embeddings(self) -> list[int]:
-        return [index for index, chunk in enumerate(self.chunks) if chunk.embedding is None]
+    def missing_embeddings(self) -> list[Chunk]:
+        return [chunk for chunk in self.chunks if chunk.embedding is None]
+
+    def fill_embeddings(self, chunks: list[Chunk], vectors: list[str], model: str) -> None:
+        for chunk, vector in zip(chunks, vectors, strict=True):
+            chunk.embedding = vector
+            chunk.embedding_model = model
 
 
 def plan_version(
     outcomes: list[PageOutcome],
-    previous: dict[str, StoredPage],
+    previous: dict[str, Page],
     embedding_cache: dict[str, str],
     embedding_model: str,
     now: datetime,
     *,
     chunk_page_urls: bool = True,
 ) -> VersionPlan:
-    pages: list[NewPage] = []
-    chunks: list[NewChunk] = []
-    transient = changed = reused = 0
+    plan = VersionPlan(attempted=len(outcomes))
 
-    def add_chunk(
-        page_url: str | None,
-        title: str,
-        content: str,
-        chunk_hash: str,
-        embedding: str | None,
-        model: str | None,
-    ) -> None:
-        if embedding is None or model != embedding_model:
-            cached = embedding_cache.get(chunk_hash)
-            embedding, model = (cached, embedding_model) if cached else (None, None)
-        chunks.append(NewChunk(page_url, title, content, chunk_hash, len(chunks), embedding, model))
-
-    def carry_over(prev: StoredPage) -> None:
-        for chunk in prev.chunks:
-            add_chunk(
-                chunk.page_url,
-                chunk.title,
-                chunk.content,
-                chunk.content_hash,
-                chunk.embedding,
-                chunk.embedding_model,
+    def add_chunks(chunks: Iterable[Chunk]) -> None:
+        for chunk in chunks:
+            embedding, model = chunk.embedding, chunk.embedding_model
+            if embedding is None or model != embedding_model:
+                embedding = embedding_cache.get(chunk.content_hash)
+                model = embedding_model if embedding else None
+            plan.chunks.append(
+                replace(chunk, embedding=embedding, embedding_model=model, chunk_index=len(plan.chunks))
             )
+
+    def keep_previous(prev: Page, **changes: Any) -> None:
+        plan.pages.append(replace(prev, chunks=[], **changes))
+        add_chunks(prev.chunks)
 
     for outcome in outcomes:
         prev = previous.get(outcome.url)
-        chunk_url = outcome.url if chunk_page_urls else None
 
         if outcome.kind == "ok":
             new_hash = content_hash(outcome.title, outcome.markdown)
-            pages.append(
-                NewPage(
-                    outcome.url,
-                    outcome.title or None,
-                    outcome.etag,
-                    outcome.last_modified,
-                    new_hash,
-                    outcome.links,
-                    outcome.http_status,
-                    None,
+            plan.pages.append(
+                Page(
+                    url=outcome.url,
+                    title=outcome.title or None,
+                    etag=outcome.etag,
+                    last_modified=outcome.last_modified,
+                    content_hash=new_hash,
+                    links=outcome.links,
+                    stale_since=None,
+                    last_status=outcome.http_status,
                 )
             )
             if prev is not None and prev.content_hash == new_hash:
-                reused += 1
-                carry_over(prev)
+                plan.reused_pages += 1
+                add_chunks(prev.chunks)
             else:
-                changed += 1
-                for draft in chunk_document(outcome.markdown, outcome.title):
-                    add_chunk(chunk_url, draft.title, draft.content, draft.content_hash, None, None)
+                plan.changed_pages += 1
+                page_url = outcome.url if chunk_page_urls else None
+                add_chunks(
+                    Chunk(page_url, draft.title, draft.content, draft.content_hash)
+                    for draft in chunk_document(outcome.markdown, outcome.title)
+                )
 
         elif outcome.kind == "not_modified" and prev is not None:
-            reused += 1
-            pages.append(
-                NewPage(
-                    prev.url,
-                    prev.title,
-                    outcome.etag or prev.etag,
-                    outcome.last_modified or prev.last_modified,
-                    prev.content_hash,
-                    prev.links,
-                    outcome.http_status,
-                    None,
-                )
+            plan.reused_pages += 1
+            keep_previous(
+                prev,
+                etag=outcome.etag or prev.etag,
+                last_modified=outcome.last_modified or prev.last_modified,
+                last_status=outcome.http_status,
+                stale_since=None,
             )
-            carry_over(prev)
 
         elif outcome.kind == "transient":
-            transient += 1
+            plan.transient_failures += 1
             if prev is not None:
-                pages.append(
-                    NewPage(
-                        prev.url,
-                        prev.title,
-                        prev.etag,
-                        prev.last_modified,
-                        prev.content_hash,
-                        prev.links,
-                        outcome.http_status,
-                        prev.stale_since or now,
-                    )
-                )
-                carry_over(prev)
+                keep_previous(prev, last_status=outcome.http_status, stale_since=prev.stale_since or now)
+
         # "gone" (and a 304 with nothing to carry over) drops the page.
 
-    return VersionPlan(
-        pages=pages,
-        chunks=chunks,
-        attempted=len(outcomes),
-        transient_failures=transient,
-        changed_pages=changed,
-        reused_pages=reused,
-    )
-
-
-def with_embeddings(plan: VersionPlan, vectors: dict[int, str], model: str) -> VersionPlan:
-    chunks = [
-        replace(chunk, embedding=vectors[index], embedding_model=model) if index in vectors else chunk
-        for index, chunk in enumerate(plan.chunks)
-    ]
-    return replace(plan, chunks=chunks)
+    return plan
