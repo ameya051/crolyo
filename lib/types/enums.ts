@@ -28,3 +28,12 @@ export type KnowledgeJobKind = (typeof KNOWLEDGE_JOB_KINDS)[number]
 
 export const KNOWLEDGE_JOB_STATUSES = ["queued", "running", "done", "failed"] as const
 export type KnowledgeJobStatus = (typeof KNOWLEDGE_JOB_STATUSES)[number]
+
+export const AGENT_RUN_STATUSES = ["running", "completed", "failed"] as const
+export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number]
+
+export const AGENT_RUN_OUTCOMES = ["answered", "escalated", "superseded", "skipped"] as const
+export type AgentRunOutcome = (typeof AGENT_RUN_OUTCOMES)[number]
+
+export const AGENT_STEP_KINDS = ["node", "llm", "tool"] as const
+export type AgentStepKind = (typeof AGENT_STEP_KINDS)[number]

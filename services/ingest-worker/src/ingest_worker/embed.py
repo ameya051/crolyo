@@ -45,6 +45,7 @@ class Embedder:
             "input": batch,
             "input_type": "search_document",
             "encoding_format": "float",
+            "dimensions": self._settings.embedding_dimensions,
         }
         headers = {"Authorization": f"Bearer {self._settings.openrouter_api_key}"}
         url = f"{self._settings.openrouter_base_url}/embeddings"

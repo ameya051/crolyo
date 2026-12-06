@@ -1,7 +1,9 @@
 import { logger } from "@/lib/logger";
 import { embeddingConfig, OPENROUTER_API_BASE, openRouterApiKey } from "@/lib/openrouter";
 
-const QUERY_TIMEOUT_MS = 8_000;
+const DEFAULT_TIMEOUT_MS = 8_000;
+
+export type QueryEmbedding = { embedding: number[]; model: string };
 
 type EmbeddingResponse = {
   data?: { embedding?: number[] }[];
@@ -14,8 +16,9 @@ type EmbeddingResponse = {
  * so a provider hiccup never blocks an answer.
  */
 export async function embedQuery(
-  text: string
-): Promise<{ embedding: number[]; model: string } | null> {
+  text: string,
+  options: { timeoutMs?: number; signal?: AbortSignal } = {}
+): Promise<QueryEmbedding | null> {
   const apiKey = openRouterApiKey();
   if (!apiKey) return null;
 
@@ -33,8 +36,12 @@ export async function embedQuery(
         input: [text],
         input_type: "search_query",
         encoding_format: "float",
+        dimensions,
       }),
-      signal: AbortSignal.timeout(QUERY_TIMEOUT_MS),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+        ...(options.signal ? [options.signal] : []),
+      ]),
     });
     const payload = (await response.json()) as EmbeddingResponse;
     const embedding = payload.data?.[0]?.embedding;

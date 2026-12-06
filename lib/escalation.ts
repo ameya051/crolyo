@@ -3,7 +3,7 @@ import { decrypt } from "@/lib/encryption";
 import { logger } from "@/lib/logger";
 import { broadcastConversationMessage } from "@/lib/realtime";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { EscalationReason, MessageSenderType, WidgetConversation, WidgetSite } from "@/lib/types";
+import type { EscalationReason, MessageSenderType, WidgetConversation, WidgetMessage, WidgetSite } from "@/lib/types";
 import { toWidgetMessage, WIDGET_CONVERSATION_COLUMNS, WIDGET_MESSAGE_COLUMNS } from "@/lib/widget";
 
 const TRANSCRIPT_MESSAGE_LIMIT = 30;
@@ -134,7 +134,11 @@ export async function ensureSlackThread(conversation: WidgetConversation, site: 
   return threadTs;
 }
 
-async function insertAiMessage(conversationId: string, content: string, metadata: Record<string, unknown>) {
+async function insertAiMessage(
+  conversationId: string,
+  content: string,
+  metadata: Record<string, unknown>
+): Promise<WidgetMessage> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("messages")
@@ -142,25 +146,32 @@ async function insertAiMessage(conversationId: string, content: string, metadata
     .select(WIDGET_MESSAGE_COLUMNS)
     .single();
   if (error || !data) throw error ?? new Error("Could not save the handoff message");
+  const message = toWidgetMessage(data);
   try {
-    await broadcastConversationMessage(conversationId, toWidgetMessage(data));
+    await broadcastConversationMessage(conversationId, message);
   } catch (broadcastError) {
     logger.error("escalation.broadcast_failed", broadcastError, { conversationId });
   }
+  return message;
 }
 
-/**
- * Hands an AI-mode conversation to the team. Idempotent: only the first call
- * flips the mode, so concurrent turns can't open two Slack threads.
- */
-export async function escalateConversation(input: {
+export type EscalateInput = {
   conversationId: string;
   site: WidgetSite;
   reason: EscalationReason;
   summary?: string;
   reply?: string;
   metadata?: Record<string, unknown>;
-}): Promise<{ escalated: boolean }> {
+};
+
+export type EscalateResult = { escalated: boolean; message?: WidgetMessage };
+
+/**
+ * Hands an AI-mode conversation to the team. Idempotent: only the first call
+ * flips the mode, so concurrent turns can't open two Slack threads. Returns
+ * the handoff message shown to the visitor.
+ */
+export async function escalateConversation(input: EscalateInput): Promise<EscalateResult> {
   const admin = createAdminClient();
   const { data: conversation, error } = await admin
     .from("conversations")
@@ -188,18 +199,18 @@ export async function escalateConversation(input: {
     // Mode stays 'human' without a thread: the next visitor message retries
     // ensureSlackThread, so the transcript still reaches the team.
     logger.error("escalation.slack_failed", slackError, { conversationId: input.conversationId });
-    await insertAiMessage(input.conversationId, HANDOFF_FAILED_MESSAGE, {
+    const message = await insertAiMessage(input.conversationId, HANDOFF_FAILED_MESSAGE, {
       kind: "handoff_failed",
       reason: input.reason,
     });
-    return { escalated: true };
+    return { escalated: true, message };
   }
 
-  await insertAiMessage(input.conversationId, input.reply?.trim() || HANDOFF_MESSAGE, {
+  const message = await insertAiMessage(input.conversationId, input.reply?.trim() || HANDOFF_MESSAGE, {
     kind: "handoff",
     reason: input.reason,
     ...input.metadata,
   });
   logger.info("escalation.completed", { conversationId: input.conversationId, reason: input.reason });
-  return { escalated: true };
+  return { escalated: true, message };
 }
