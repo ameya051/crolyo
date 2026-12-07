@@ -20,6 +20,9 @@ export const WIDGET_CONVERSATION_COLUMNS =
 
 export const WIDGET_MESSAGE_COLUMNS = "id, sender_type, content, created_at";
 
+/** Longest message we store; matches the `messages.content` CHECK constraint. */
+export const MAX_MESSAGE_LENGTH = 2000;
+
 export class WidgetRequestError extends Error {
   constructor(
     public readonly status: number,
@@ -31,6 +34,14 @@ export class WidgetRequestError extends Error {
 
 export function isUuid(value: string | null): value is string {
   return Boolean(value && UUID_PATTERN.test(value));
+}
+
+/** Reads `{ visitorMessageId }` from a widget request body. */
+export async function readVisitorMessageId(request: Request): Promise<string> {
+  const body = (await request.json().catch(() => ({}))) as { visitorMessageId?: unknown };
+  const id = typeof body.visitorMessageId === "string" ? body.visitorMessageId : null;
+  if (!isUuid(id)) throw new WidgetRequestError(400, "A valid visitorMessageId is required.");
+  return id;
 }
 
 export function getRequestOrigin(request: Request): string | null {

@@ -146,7 +146,9 @@ All fixed value sets are Postgres enums (`conversation_mode`, `message_sender_ty
 ### 4.1 Client-Facing API (Widget)
 *   `GET /api/widget/config?site_id={id}`: Fetch widget settings.
 *   `POST /api/widget/conversations`: Initialize a new conversation.
-*   `POST /api/widget/messages`: Send a new message from the visitor.
+*   `POST /api/widget/messages`: Send a new message from the visitor. Returns `awaitingReply: true` when the AI should answer.
+*   `POST /api/widget/reply`: Runs the AI turn for a visitor message and stays open until it ends. Returns `{ outcome }`; the reply itself streams over Realtime.
+*   `POST /api/widget/handoff`: Called by the widget when `/reply` fails or goes silent. Hands the conversation to a human unless that message was already answered.
 
 *   `GET /api/widget/messages`: Conversation history.
 
@@ -166,32 +168,47 @@ All fixed value sets are Postgres enums (`conversation_mode`, `message_sender_ty
 ```mermaid
 sequenceDiagram
     participant V as Visitor (widget)
-    participant API as /api/widget/messages
-    participant A as Agent (after())
+    participant M as /api/widget/messages
+    participant R as /api/widget/reply (LangGraph turn)
     participant DB as Supabase
     participant LLM as Claude via OpenRouter
     participant S as Slack
-    V->>API: message
-    API->>DB: save visitor message
-    API-->>V: 201 (awaitingReply)
-    API->>A: runAgentTurn
-    A->>DB: match_knowledge_chunks (full-text + vector)
-    A->>LLM: history + knowledge (structured decision)
-    alt answer (low risk, covered by the knowledge base)
-        A->>DB: save 'ai' message
-        A-->>V: realtime broadcast
-    else escalate
-        A->>DB: mode = 'human' (atomic, once)
-        A->>S: thread root: reason, summary, transcript
-        A-->>V: handoff message
+    V->>M: message
+    M->>DB: save visitor message
+    M-->>V: 201 (awaitingReply)
+    V->>R: visitorMessageId (request stays open)
+    R->>DB: claim agent_runs row (one turn per message)
+    R-->>V: typing
+    R->>DB: history + match_knowledge_chunks (full-text + vector)
+    loop tool loop (at most 2 extra searches)
+        R->>LLM: history + knowledge, tools bound
+        LLM-->>R: search_knowledge → status "Checking our help docs…"
+    end
+    alt respond tool (low risk, covered by the knowledge base)
+        R-->>V: delta broadcasts (cumulative reply text)
+        R->>DB: save 'ai' message (in_reply_to)
+        R-->>V: message broadcast replaces the draft
+    else escalate_to_human, guard, timeout or error
+        R-->>V: stream_abort (if a draft was showing)
+        R->>DB: mode = 'human' (atomic, once)
+        R->>S: thread root: reason, summary, transcript
+        R-->>V: handoff message
         S-->>V: team replies flow back as today
     end
+    R-->>V: 200 { outcome }
+    opt /reply failed (5xx, network) or silent for 15s
+        V->>DB: POST /api/widget/handoff → escalate (agent_error, source widget)
+    end
 ```
+
+*   **Turn execution:** the turn runs inside the `/reply` request, which is also handed to `after()` so it finishes if the visitor closes the tab. The graph (`lib/agent/graph.ts`, run by `lib/agent/turn.ts`) is `load_context → guard → agent ⇄ tools → respond | escalate`.
+*   **Never silent:** a failure before any reply text is retried once. Any other failure, no reply text within 10s, or a reply still streaming at 30s, hands off with `agent_error`. If the server crashes, the widget calls `/handoff` itself.
+*   **Tracing:** each turn writes an `agent_runs` row and its `agent_steps` (timings, tokens, cost, content) to our own DB. Content is cleared after 30 days.
 
 *   New conversations start in `mode = 'ai'` when the site has the agent enabled; otherwise everything goes to Slack as before.
 *   Escalation reasons: `visitor_requested` (a fast regex for explicit asks, plus the model for paraphrases and other languages), `high_risk` (billing disputes, account access, legal, privacy, safety, angry visitors, anything account-specific), `unanswerable` (not covered by the knowledge base) and `agent_error` (any failure, refusal or timeout fails safe to a human).
 *   AI conversations never touch Slack until they escalate. AI replies look exactly like team replies in the widget.
-*   Model: `anthropic/claude-sonnet-5.5` through OpenRouter's Anthropic-compatible Messages endpoint (Anthropic SDK with an OpenRouter base URL), low effort, structured output. Embeddings: `voyageai/voyage-4-large` through OpenRouter. One `OPENROUTER_API_KEY` covers both.
+*   Model: `anthropic/claude-sonnet-5.5` through OpenRouter's Anthropic-compatible Messages endpoint (LangChain `ChatAnthropic` with an OpenRouter base URL), low effort, with tools: `search_knowledge`, `respond` and `escalate_to_human`. The turn must end with `respond` or `escalate_to_human`. Embeddings: `voyageai/voyage-4-large` through OpenRouter. One `OPENROUTER_API_KEY` covers both.
 
 ## 7. Ingestion Worker
 

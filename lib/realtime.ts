@@ -4,8 +4,13 @@ export function conversationTopic(conversationId: string): string {
   return `conversation:${conversationId}`;
 }
 
-/** Ephemeral events the widget listens for on a conversation's topic. */
-export type ConversationEvent = "message" | "typing";
+/**
+ * Ephemeral events the widget listens for on a conversation's topic.
+ * - `delta`: `{ stream_id, seq, text }`, the cumulative AI reply so far.
+ * - `stream_abort`: `{ stream_id }`, drop the draft bubble.
+ * - `status`: `{ text }`, progress shown in the typing bubble.
+ */
+export type ConversationEvent = "message" | "typing" | "delta" | "stream_abort" | "status";
 
 /** Sends an ephemeral notification; messages remain durable in Postgres. */
 export async function broadcastConversationEvent(

@@ -46,6 +46,7 @@ class Embedder:
                 "input": batch,
                 "input_type": "search_document",
                 "encoding_format": "float",
+                "dimensions": self._settings.embedding_dimensions,
             }
         )
         data = response.json().get("data") or []

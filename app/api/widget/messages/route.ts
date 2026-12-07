@@ -1,6 +1,3 @@
-import { after } from "next/server";
-
-import { runAgentTurn } from "@/lib/agent/run-turn";
 import { postSlackMessage } from "@/lib/api/slackApi";
 import { decrypt } from "@/lib/encryption";
 import { claimSlackThread, ensureSlackThread } from "@/lib/escalation";
@@ -10,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { WidgetConversation, WidgetSite } from "@/lib/types";
 import {
   getRequestOrigin,
+  MAX_MESSAGE_LENGTH,
   requireWidgetSession,
   toWidgetMessage,
   WIDGET_MESSAGE_COLUMNS,
@@ -20,10 +18,7 @@ import {
 } from "@/lib/widget";
 
 export const runtime = "nodejs";
-// AI turns run in after(); give them room for retrieval + the model call.
-export const maxDuration = 60;
 
-const MAX_MESSAGE_LENGTH = 2000;
 const MAX_MESSAGES_PER_MINUTE = 10;
 
 export async function GET(request: Request) {
@@ -145,10 +140,7 @@ export async function POST(request: Request) {
       logger.error("widget.messages.broadcast_failed", broadcastError, { conversationId: conversation.id });
     }
 
-    if (useAgent) {
-      after(() => runAgentTurn({ conversationId: conversation.id, visitorMessageId: message.id, site }));
-    }
-
+    // With the agent on, the widget runs the turn by calling /api/widget/reply.
     return widgetJson({ message: widgetMessage, awaitingReply: useAgent }, 201, origin);
   } catch (error) {
     logger.error("widget.messages.send.failed", error);
