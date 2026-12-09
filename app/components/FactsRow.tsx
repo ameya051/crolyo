@@ -1,5 +1,5 @@
 const facts = [
-  { value: "< 100 KB", label: "Widget payload" },
+  { value: "~25 KB", label: "Widget payload" },
   { value: "1 tag", label: "To install on any site" },
   { value: "2 min", label: "From sign-up to first chat" },
   { value: "Real-time", label: "Between widget and Slack" },
