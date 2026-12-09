@@ -31,7 +31,7 @@ export const FEATURES = [
   "Real-time messages in your Slack channel",
   "Reply from Slack desktop or mobile",
   "One script tag, 2-minute setup",
-  "Under 100KB widget, no Lighthouse hit",
+  "~25KB widget, no Lighthouse hit",
   "Native Next.js support",
   "AI agent that answers from your knowledge base and hands off to Slack",
   "Knowledge base from URLs, files and text",

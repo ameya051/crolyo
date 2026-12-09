@@ -20,6 +20,9 @@ export const WIDGET_CONVERSATION_COLUMNS =
 
 export const WIDGET_MESSAGE_COLUMNS = "id, sender_type, content, created_at";
 
+/** Longest message we store; matches the `messages.content` CHECK constraint. */
+export const MAX_MESSAGE_LENGTH = 2000;
+
 export class WidgetRequestError extends Error {
   constructor(
     public readonly status: number,
@@ -31,6 +34,14 @@ export class WidgetRequestError extends Error {
 
 export function isUuid(value: string | null): value is string {
   return Boolean(value && UUID_PATTERN.test(value));
+}
+
+/** Reads `{ visitorMessageId }` from a widget request body. */
+export async function readVisitorMessageId(request: Request): Promise<string> {
+  const body = (await request.json().catch(() => ({}))) as { visitorMessageId?: unknown };
+  const id = typeof body.visitorMessageId === "string" ? body.visitorMessageId : null;
+  if (!isUuid(id)) throw new WidgetRequestError(400, "A valid visitorMessageId is required.");
+  return id;
 }
 
 export function getRequestOrigin(request: Request): string | null {
@@ -140,11 +151,14 @@ export async function requireWidgetSite(request: Request, siteId: string): Promi
   }
 
   const site = data as WidgetSite;
+  return { site, origin: assertAllowedOrigin(origin, site) };
+}
+
+function assertAllowedOrigin(origin: string | null, site: WidgetSite): string {
   if (!isAllowedOrigin(origin, site.allowed_domains ?? [])) {
     throw new WidgetRequestError(403, "This domain is not allowed for the widget.");
   }
-
-  return { site, origin: origin! };
+  return origin!;
 }
 
 export async function requireWidgetSession(request: Request): Promise<{
@@ -157,21 +171,22 @@ export async function requireWidgetSession(request: Request): Promise<{
     throw new WidgetRequestError(401, "A valid widget session is required.");
   }
 
+  // One round trip: the conversation with its site embedded via the site_id FK.
   const admin = createAdminClient();
-  const { data: conversation, error: conversationError } = await admin
+  const { data, error: conversationError } = await admin
     .from("conversations")
-    .select(WIDGET_CONVERSATION_COLUMNS)
+    .select(`${WIDGET_CONVERSATION_COLUMNS}, site:sites!inner(${WIDGET_SITE_COLUMNS})`)
     .eq("session_token_hash", hashSessionToken(token))
     .maybeSingle();
 
-  if (conversationError || !conversation) {
+  if (conversationError || !data) {
     throw new WidgetRequestError(401, "Widget session not found.");
   }
 
-  const { site, origin } = await requireWidgetSite(request, conversation.site_id as string);
+  const { site, ...conversation } = data as unknown as WidgetConversation & { site: WidgetSite };
   return {
-    conversation: conversation as WidgetConversation,
+    conversation,
     site,
-    origin,
+    origin: assertAllowedOrigin(getRequestOrigin(request), site),
   };
 }

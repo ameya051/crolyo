@@ -31,3 +31,14 @@ create table if not exists storage.buckets (
   file_size_limit bigint,
   allowed_mime_types text[]
 );
+
+-- pg_cron isn't in the pgvector image (and needs shared_preload_libraries).
+-- When it's missing, apply-migrations.sh drops the migrations'
+-- `create extension pg_cron` and this no-op stands in for cron.schedule.
+do $$ begin
+  if not exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create schema if not exists cron;
+    create or replace function cron.schedule(job_name text, schedule text, command text)
+      returns bigint language sql as 'select 0::bigint';
+  end if;
+end $$;

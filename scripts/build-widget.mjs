@@ -1,6 +1,17 @@
 import { build } from "esbuild";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
+import nextEnv from "@next/env";
+
+// Load .env files the same way Next does (.env.local over .env; variables
+// already in the environment, as on Vercel, win over both).
+nextEnv.loadEnvConfig(process.cwd(), false, { info: () => {}, error: console.error });
+
+// Public Storage URL for per-site config files; without it the loader falls
+// back to /api/widget/config.
+const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+const configCdn = supabaseUrl ? `${supabaseUrl}/storage/v1/object/public/widget-config` : "";
+if (!configCdn) console.warn("NEXT_PUBLIC_SUPABASE_URL is not set: widget config will load from the API only.");
 
 const common = {
   bundle: true,
@@ -15,6 +26,7 @@ await build({
   entryPoints: ["widget/loader.ts"],
   outfile: "public/widget.js",
   format: "iife",
+  define: { __CROLYO_CONFIG_CDN__: JSON.stringify(configCdn) },
 });
 
 await build({

@@ -23,7 +23,7 @@ function buildLlmsTxt(): string {
     "Key facts:",
     "",
     "- Setup: add one script tag before the closing `</body>` tag, then connect a Slack channel to the site. Takes about 2 minutes.",
-    "- Widget payload is under 100KB, so it won't hurt Lighthouse scores.",
+    "- Widget payload is about 25KB gzipped, so it won't hurt Lighthouse scores.",
     "- Works on any website, with native Next.js support.",
     "- AI agent (opt-in, off by default): answers visitor questions using only your knowledge base, and hands the conversation off to a Slack thread when the visitor asks for a person, the question is high-risk, or the knowledge base doesn't cover it.",
     "- Knowledge base: add web pages (optionally crawled, re-synced on a schedule), files (PDF, Word, text, Markdown) and pasted text.",

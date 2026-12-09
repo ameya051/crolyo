@@ -89,7 +89,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Widget traffic comes from visitors on customer sites and never carries a
+  // Crolyo session, so it skips the auth lookup entirely.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|widget\\.js|widget-chat\\.js|api/widget/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

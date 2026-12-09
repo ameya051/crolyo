@@ -1,4 +1,4 @@
-import { embedQuery } from "@/lib/knowledge/embed-query";
+import type { QueryEmbedding } from "@/lib/knowledge/embed-query";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -22,15 +22,19 @@ type MatchRow = {
   content: string;
 };
 
-/** Hybrid (full-text + vector) retrieval over a site's active knowledge. */
+/**
+ * Hybrid (full-text + vector) retrieval over a site's active knowledge. A null
+ * `embedded` (no embedding available) searches full text only.
+ */
 export async function retrieveContext(
   siteId: string,
   query: string,
-  count = 8
+  embedded: QueryEmbedding | null,
+  count: number,
+  signal?: AbortSignal
 ): Promise<RetrievedChunk[]> {
-  const embedded = await embedQuery(query);
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("match_knowledge_chunks", {
+  let request = admin.rpc("match_knowledge_chunks", {
     p_site_id: siteId,
     p_query: query,
     // pgvector accepts its text form ("[0.1,0.2,...]") over PostgREST.
@@ -38,6 +42,8 @@ export async function retrieveContext(
     p_embedding_model: embedded?.model ?? null,
     p_match_count: count,
   });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
 
   if (error) {
     logger.error("knowledge.retrieve.failed", error, { siteId, errorCode: error.code });
