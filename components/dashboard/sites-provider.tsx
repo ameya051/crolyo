@@ -36,9 +36,7 @@ export function SitesProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    const result = await listSites();
+  const applyResult = useCallback((result: Awaited<ReturnType<typeof listSites>>) => {
     if (result.error) {
       setError(result.error);
     } else {
@@ -48,9 +46,22 @@ export function SitesProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   }, []);
 
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    applyResult(await listSites());
+  }, [applyResult]);
+
+  // Initial load: isLoading already starts true, so state is only set once the
+  // request resolves (and not at all if the provider unmounted first).
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let active = true;
+    void listSites().then((result) => {
+      if (active) applyResult(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [applyResult]);
 
   const createSite = useCallback(async (input: CreateSiteRequest) => {
     const result = await createSiteRequest(input);
