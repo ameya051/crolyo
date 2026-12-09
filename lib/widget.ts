@@ -151,11 +151,14 @@ export async function requireWidgetSite(request: Request, siteId: string): Promi
   }
 
   const site = data as WidgetSite;
+  return { site, origin: assertAllowedOrigin(origin, site) };
+}
+
+function assertAllowedOrigin(origin: string | null, site: WidgetSite): string {
   if (!isAllowedOrigin(origin, site.allowed_domains ?? [])) {
     throw new WidgetRequestError(403, "This domain is not allowed for the widget.");
   }
-
-  return { site, origin: origin! };
+  return origin!;
 }
 
 export async function requireWidgetSession(request: Request): Promise<{
@@ -168,21 +171,22 @@ export async function requireWidgetSession(request: Request): Promise<{
     throw new WidgetRequestError(401, "A valid widget session is required.");
   }
 
+  // One round trip: the conversation with its site embedded via the site_id FK.
   const admin = createAdminClient();
-  const { data: conversation, error: conversationError } = await admin
+  const { data, error: conversationError } = await admin
     .from("conversations")
-    .select(WIDGET_CONVERSATION_COLUMNS)
+    .select(`${WIDGET_CONVERSATION_COLUMNS}, site:sites!inner(${WIDGET_SITE_COLUMNS})`)
     .eq("session_token_hash", hashSessionToken(token))
     .maybeSingle();
 
-  if (conversationError || !conversation) {
+  if (conversationError || !data) {
     throw new WidgetRequestError(401, "Widget session not found.");
   }
 
-  const { site, origin } = await requireWidgetSite(request, conversation.site_id as string);
+  const { site, ...conversation } = data as unknown as WidgetConversation & { site: WidgetSite };
   return {
-    conversation: conversation as WidgetConversation,
+    conversation,
     site,
-    origin,
+    origin: assertAllowedOrigin(getRequestOrigin(request), site),
   };
 }

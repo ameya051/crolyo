@@ -1,3 +1,4 @@
+import { publishWidgetConfig, unpublishWidgetConfig } from "@/app/actions/widget-config";
 import { createClient } from "@/lib/supabase/client";
 import { clientLogger } from "@/lib/logger.client";
 import type {
@@ -20,6 +21,17 @@ import {
 
 const SITE_PUBLIC_SELECT =
   "id, user_id, name, primary_color, welcome_message, allowed_domains, created_at, updated_at, slack_workspace_id, slack_channel_id, slack_workspace_name, slack_channel_name, ai_agent_enabled, ai_agent_instructions" as const;
+
+// The CDN copy of the widget config is best-effort: if publishing fails, the
+// save still succeeds and the widget falls back to /api/widget/config.
+async function syncWidgetConfig(siteId: string, action: "publish" | "unpublish") {
+  try {
+    const result = action === "publish" ? await publishWidgetConfig(siteId) : await unpublishWidgetConfig(siteId);
+    if (result.error) clientLogger.warn(`sites.widget_config.${action}_failed`, { siteId });
+  } catch (error) {
+    clientLogger.error(`sites.widget_config.${action}_failed`, error, { siteId });
+  }
+}
 
 function mapSiteRow(row: SitePublicRow): Site {
   const allowedDomains = row.allowed_domains ?? [];
@@ -113,6 +125,7 @@ export async function createSite(req: CreateSiteRequest): Promise<SiteMutationRe
   }
 
   clientLogger.info("sites.create.succeeded", { siteId: data.id });
+  await syncWidgetConfig(data.id, "publish");
   return { site: mapSiteRow(data as SitePublicRow) };
 }
 
@@ -149,6 +162,7 @@ export async function updateSite(req: UpdateSiteRequest): Promise<SiteMutationRe
   }
 
   clientLogger.info("sites.update.succeeded", { siteId: data.id });
+  await syncWidgetConfig(data.id, "publish");
   return { site: mapSiteRow(data as SitePublicRow) };
 }
 
@@ -159,6 +173,9 @@ export async function deleteSite(req: DeleteSiteRequest): Promise<DeleteSiteResp
     clientLogger.warn("sites.delete.validation_failed", { siteId: req.id });
     return { error: validated.error.issues[0]?.message ?? "Invalid site id." };
   }
+
+  // Remove the CDN file first: once the row is gone, ownership can't be checked.
+  await syncWidgetConfig(validated.data.id, "unpublish");
 
   const supabase = createClient();
   const { error } = await supabase.from("sites").delete().eq("id", validated.data.id);

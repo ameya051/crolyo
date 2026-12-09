@@ -17,6 +17,10 @@ type ChatModule = {
   }) => void;
 };
 
+// Injected at build time (scripts/build-widget.mjs): base URL of the public
+// Storage bucket holding {siteId}.json config files. Empty means API only.
+declare const __CROLYO_CONFIG_CDN__: string;
+
 const bootScript = document.currentScript instanceof HTMLScriptElement ? document.currentScript : null;
 
 function currentScript(): HTMLScriptElement | null {
@@ -46,6 +50,25 @@ function renderLauncher(shadow: ShadowRoot, color: string, label: string): HTMLB
   return button;
 }
 
+async function fetchConfig(apiBase: string, siteId: string): Promise<WidgetConfig> {
+  if (__CROLYO_CONFIG_CDN__) {
+    try {
+      const response = await fetch(`${__CROLYO_CONFIG_CDN__}/${encodeURIComponent(siteId)}.json`);
+      if (response.ok) return (await response.json()) as WidgetConfig;
+    } catch {
+      // Fall through to the API.
+    }
+  }
+  const response = await fetch(`${apiBase}/api/widget/config?site_id=${encodeURIComponent(siteId)}`);
+  if (!response.ok) throw new Error("Widget configuration request failed");
+  return (await response.json()) as WidgetConfig;
+}
+
+function whenIdle(callback: () => void) {
+  if ("requestIdleCallback" in window) window.requestIdleCallback(callback, { timeout: 3000 });
+  else setTimeout(callback, 1500);
+}
+
 async function initialize() {
   const script = currentScript();
   const siteId = script?.dataset.siteId;
@@ -54,9 +77,7 @@ async function initialize() {
   const apiBase = new URL(script.src).origin;
   let config: WidgetConfig;
   try {
-    const response = await fetch(`${apiBase}/api/widget/config?site_id=${encodeURIComponent(siteId)}`);
-    if (!response.ok) throw new Error("Widget configuration request failed");
-    config = (await response.json()) as WidgetConfig;
+    config = await fetchConfig(apiBase, siteId);
   } catch (error) {
     console.warn("Crolyo chat could not initialize.", error);
     return;
@@ -67,6 +88,18 @@ async function initialize() {
   host.setAttribute("data-crolyo-widget", "");
   const shadow = host.attachShadow({ mode: "open" });
   document.body.append(host);
+
+  // Fetch the chat runtime once the page is idle, so opening the chat doesn't
+  // wait on the download. A failed fetch is retried on the next attempt.
+  const runtimeUrl = new URL("widget-chat.js", script.src).href;
+  let chatModule: Promise<ChatModule> | null = null;
+  const loadChat = () => {
+    chatModule ??= (import(runtimeUrl) as Promise<ChatModule>).catch((error: unknown) => {
+      chatModule = null;
+      throw error;
+    });
+    return chatModule;
+  };
 
   let opening = false;
   let launcher: HTMLButtonElement;
@@ -80,8 +113,7 @@ async function initialize() {
     opening = true;
     launcher.disabled = true;
     try {
-      const runtimeUrl = new URL("widget-chat.js", script.src).href;
-      const chat = (await import(runtimeUrl)) as ChatModule;
+      const chat = await loadChat();
       launcher.remove();
       chat.mountChat({
         shadow,
@@ -99,6 +131,7 @@ async function initialize() {
     }
   };
   showLauncher();
+  whenIdle(() => void loadChat().catch(() => undefined));
 }
 
 if (document.readyState === "loading") {
