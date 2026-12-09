@@ -6,7 +6,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 : "${DATABASE_URL:?DATABASE_URL must be set}"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$here/../tests/sql/supabase_stubs.sql"
+# Without pg_cron, strip its `create extension` (the stubs provide cron.schedule).
+has_pg_cron="$(psql "$DATABASE_URL" -tAc "select 1 from pg_available_extensions where name = 'pg_cron'")"
 for f in "$repo"/supabase/migrations/*.sql; do
   echo "applying $(basename "$f")"
-  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+  if [ -n "$has_pg_cron" ]; then
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+  else
+    sed -E '/^[[:space:]]*create extension (if not exists )?pg_cron[[:space:]]*;/d' "$f" |
+      psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f -
+  fi
 done
