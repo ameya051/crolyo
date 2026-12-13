@@ -29,14 +29,14 @@ export function EmbedSnippet({ siteId }: { siteId: string }) {
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-muted/40">
-      <pre className="overflow-x-auto px-4 py-3.5 text-xs leading-relaxed text-foreground">
+      <pre className="overflow-x-auto py-4 pl-4 pr-24 font-mono text-xs leading-relaxed text-foreground">
         <code>{snippet}</code>
       </pre>
       <Button
         variant="ghost"
         size="sm"
         onClick={handleCopy}
-        className="absolute right-2 top-2 h-7 gap-1.5 bg-background"
+        className="absolute right-2 top-2 h-8 gap-1.5 bg-background"
       >
         {copied ? <CheckIcon className="size-3.5 text-slack-green" /> : <CopyIcon className="size-3.5" />}
         <span>{copied ? "Copied" : "Copy"}</span>

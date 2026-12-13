@@ -29,7 +29,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Settings" description="Manage your profile, appearance, and account." />
+      <PageHeader title="Settings" description="Your profile, appearance and account" />
       <AccountSettings profile={{ fullName, email, avatarUrl }} />
     </div>
   );

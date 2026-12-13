@@ -22,13 +22,13 @@ export default function DashboardError({
 
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
         <RotateCcwIcon className="size-6" />
       </div>
-      <h2 className="text-lg font-medium tracking-tight text-foreground">
+      <h2 className="text-lg font-medium text-foreground">
         Something went wrong
       </h2>
-      <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
+      <p className="mt-2 max-w-sm text-sm text-muted-foreground">
         We couldn&apos;t load this part of the dashboard. Try again — if it keeps happening, refresh the page.
       </p>
       <Button onClick={reset} className="mt-5 h-9 px-4">

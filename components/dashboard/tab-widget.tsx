@@ -50,18 +50,18 @@ export function TabWidget({ site }: { site: Site }) {
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="mb-1 tracking-wide text-sm font-medium uppercase text-foreground">
+        <h2 className="mb-1 text-base font-medium text-foreground">
           Live preview
         </h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          How visitors will see the chat on {site.domain}.
+          How visitors see the chat on {site.domain}
         </p>
         <WidgetPreview primaryColor={color} welcomeMessage={welcome} siteName={site.name} />
       </section>
 
       <form onSubmit={handleSave} className="space-y-5">
         <section>
-          <h2 className="mb-4 tracking-wide text-sm font-medium uppercase text-foreground">
+          <h2 className="mb-4 text-base font-medium text-foreground">
             Customize
           </h2>
           <div className="space-y-4">
@@ -82,7 +82,7 @@ export function TabWidget({ site }: { site: Site }) {
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
                     disabled={isSaving}
-                    className="tracking-wide text-sm uppercase"
+                    className="font-mono text-sm"
                   />
                 </div>
               </div>
@@ -112,11 +112,11 @@ export function TabWidget({ site }: { site: Site }) {
       </form>
 
       <section>
-        <h2 className="mb-1 tracking-wide text-sm font-medium uppercase text-foreground">
+        <h2 className="mb-1 text-base font-medium text-foreground">
           Install on your site
         </h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          Paste this snippet before the closing <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">&lt;/body&gt;</code> tag on every page where you want the widget.
+          Paste this snippet before the closing <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">&lt;/body&gt;</code> tag on every page where you want the widget.
         </p>
         <EmbedSnippet siteId={site.id} />
       </section>

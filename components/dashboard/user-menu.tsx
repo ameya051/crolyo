@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
-import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react";
+import { CheckIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -75,7 +75,7 @@ export function UserMenu({ user }: { user: DashboardUser }) {
           <span>Account settings</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup className="py-0.5">
+        <DropdownMenuGroup>
           <DropdownMenuLabel className="px-1.5 text-xs text-muted-foreground">Theme</DropdownMenuLabel>
           {themeItems.map((item) => {
             const Icon = item.icon;
@@ -91,7 +91,7 @@ export function UserMenu({ user }: { user: DashboardUser }) {
                 <Icon className="size-4" />
                 <span>{item.label}</span>
                 {isActive && (
-                  <span className="ml-auto text-xs text-muted-foreground">●</span>
+                  <CheckIcon className="ml-auto size-3.5 text-brand" />
                 )}
               </DropdownMenuItem>
             );

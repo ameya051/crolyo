@@ -70,7 +70,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
     <div className="space-y-10">
       <form onSubmit={handleSaveProfile} className="space-y-5">
         <section className="space-y-4">
-          <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+          <h2 className="text-base font-medium text-foreground">
             Profile
           </h2>
           <div className="flex items-center gap-4">
@@ -101,7 +101,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
       <Separator />
 
       <section className="space-y-4">
-        <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+        <h2 className="text-base font-medium text-foreground">
           Appearance
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -115,13 +115,14 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
               <Button
                 key={t.value}
                 variant="outline"
+                aria-pressed={isActive}
                 onClick={() => {
                   clientLogger.info("ui.theme.changed", { theme: t.value, source: "account_settings" });
                   setTheme(t.value);
                 }}
                 className={cn(
                   "h-9 gap-2 px-4",
-                  isActive && "border-brand/40 bg-brand/10 text-brand hover:bg-brand/10 hover:text-brand"
+                  isActive && "bg-muted text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                 )}
               >
                 <Icon className="size-4" />
@@ -135,13 +136,13 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
       <Separator />
 
       <section className="space-y-4">
-        <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+        <h2 className="text-base font-medium text-foreground">
           Account
         </h2>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-medium text-foreground">Sign out</p>
-            <p className="text-xs text-muted-foreground">End your session on this device.</p>
+            <p className="text-xs text-muted-foreground">End your session on this device</p>
           </div>
           <Button variant="outline" className="h-9 px-4" onClick={handleSignOut} disabled={signingOut}>
             {signingOut ? "Signing out…" : "Sign out"}
@@ -152,7 +153,7 @@ export function AccountSettings({ profile }: { profile: AccountProfile }) {
           <div>
             <p className="text-sm font-medium text-foreground">Delete account</p>
             <p className="text-xs text-muted-foreground">
-              Permanently remove your account and all of your sites.
+              Permanently remove your account and all of your sites
             </p>
           </div>
           <Dialog>

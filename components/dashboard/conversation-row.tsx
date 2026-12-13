@@ -22,7 +22,7 @@ export function ConversationRow({ conversation }: { conversation: Conversation }
   const isOpen = conversation.status === "open";
 
   return (
-    <div className="flex items-center gap-3 px-4 py-3.5">
+    <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <MessageSquareIcon className="size-4" />
       </div>
@@ -40,7 +40,7 @@ export function ConversationRow({ conversation }: { conversation: Conversation }
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <StatusBadge tone={isOpen ? "brand" : "muted"} dot={isOpen} pulse={isOpen}>
+        <StatusBadge tone={isOpen ? "brand" : "muted"}>
           {isOpen ? "Open" : "Closed"}
         </StatusBadge>
         <span className="hidden w-16 shrink-0 text-right text-xs text-muted-foreground sm:block">

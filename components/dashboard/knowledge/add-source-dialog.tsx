@@ -40,7 +40,17 @@ export function parseInterval(value: string): number | null {
 export const selectClassName =
   "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
 
-export function AddSourceDialog({ siteId, onAdded }: { siteId: string; onAdded: () => Promise<void> }) {
+export function AddSourceDialog({
+  siteId,
+  siteDomain,
+  onAdded,
+}: {
+  siteId: string;
+  siteDomain: string;
+  onAdded: () => Promise<void>;
+}) {
+  const domain = siteDomain.trim();
+  const suggestedUrl = domain ? `https://${domain}` : null;
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("url");
   const [url, setUrl] = useState("");
@@ -118,9 +128,21 @@ export function AddSourceDialog({ siteId, onAdded }: { siteId: string; onAdded: 
                 <Input
                   id="source-url"
                   value={url}
-                  placeholder="https://example.com/help"
+                  placeholder={`https://${domain || "example.com"}/help`}
                   onChange={(event) => setUrl(event.target.value)}
                 />
+                {suggestedUrl && url.trim().replace(/\/+$/, "") !== suggestedUrl ? (
+                  <p className="text-xs text-muted-foreground">
+                    Suggested:{" "}
+                    <button
+                      type="button"
+                      className="font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
+                      onClick={() => setUrl(suggestedUrl)}
+                    >
+                      {suggestedUrl}
+                    </button>
+                  </p>
+                ) : null}
               </div>
               <label className="flex cursor-pointer items-start gap-3">
                 <input

@@ -57,11 +57,11 @@ export default function NewSitePage() {
     return (
       <Reveal className="mx-auto max-w-2xl space-y-8">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-full bg-slack-green/15 text-slack-green">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-slack-green">
             <CheckIcon className="size-5" />
           </span>
           <div>
-            <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
+            <h1 className="font-display text-3xl font-medium text-foreground">
               {created.name} is ready
             </h1>
             <p className="text-xs text-muted-foreground">{created.domain}</p>
@@ -72,7 +72,7 @@ export default function NewSitePage() {
           <CardHeader>
             <CardTitle>1. Add the widget to your site</CardTitle>
             <CardDescription>
-              Paste this before the closing body tag on every page where you want chat.
+              Paste this before the closing body tag on every page where you want chat
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -84,7 +84,7 @@ export default function NewSitePage() {
           <CardHeader>
             <CardTitle>2. Connect Slack</CardTitle>
             <CardDescription>
-              So visitor messages land in a channel your team already watches.
+              So visitor messages land in a channel your team already watches
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -120,7 +120,7 @@ export default function NewSitePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
+        <h1 className="font-display text-3xl font-medium text-foreground">
           Add a new site
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -132,7 +132,7 @@ export default function NewSitePage() {
         <form onSubmit={handleCreate} className="space-y-5">
           <CardHeader>
             <CardTitle>Site details</CardTitle>
-            <CardDescription>This is how your site shows up in the dashboard.</CardDescription>
+            <CardDescription>How your site shows up in the dashboard</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -166,7 +166,7 @@ export default function NewSitePage() {
                   className="size-9 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
                   aria-label="Pick brand color"
                 />
-                <Input value={color} onChange={(e) => setColor(e.target.value)} className="tracking-wide text-sm uppercase" />
+                <Input value={color} onChange={(e) => setColor(e.target.value)} className="font-mono text-sm" />
               </div>
             </div>
           </CardContent>

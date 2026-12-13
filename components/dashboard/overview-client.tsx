@@ -11,23 +11,19 @@ import { StatusBadge } from "@/components/dashboard/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-function firstName(name: string) {
-  return name.split(" ")[0];
-}
-
-export function OverviewClient({ name }: { name: string }) {
+export function OverviewClient() {
   const { sites, isLoading, error, refresh } = useSites();
 
   return (
     <div className="space-y-10">
       <PageHeader
-        title={`Welcome back, ${firstName(name)}`}
-        description={isLoading || sites.length ? "Here's how your sites are doing today." : "Let's get your first site set up with Crolyo."}
+        title="Overview"
+        description={isLoading ? "\u00a0" : sites.length ? `${sites.length} ${sites.length === 1 ? "site" : "sites"}` : "Add a site to start routing chats to Slack"}
       />
 
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {[0, 1].map((item) => <div key={item} className="h-44 animate-pulse rounded-lg border bg-muted/40" />)}
+          {[0, 1].map((item) => <div key={item} className="h-32 animate-pulse rounded-lg border bg-muted/40" />)}
         </div>
       ) : error ? (
         <EmptyState
@@ -48,8 +44,8 @@ export function OverviewClient({ name }: { name: string }) {
       ) : (
         <Reveal>
           <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">Your sites</h2>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-medium text-foreground">Your sites</h2>
               <Link href="/sites/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8 gap-1.5 px-2.5" })}><PlusIcon className="size-4" />Add site</Link>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -62,9 +58,8 @@ export function OverviewClient({ name }: { name: string }) {
                     </CardHeader>
                     <CardContent>
                       <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge tone={site.slackStatus === "connected" ? "success" : site.slackWorkspaceName ? "warning" : "muted"} dot={site.slackStatus === "connected"}>{site.slackStatus === "connected" ? "Slack" : site.slackWorkspaceName ? "Slack setup" : "Slack off"}</StatusBadge>
+                        <StatusBadge tone={site.slackStatus === "connected" ? "success" : site.slackWorkspaceName ? "warning" : "muted"}>{site.slackStatus === "connected" ? "Slack connected" : site.slackWorkspaceName ? "Finish Slack setup" : "Slack not connected"}</StatusBadge>
                       </div>
-                      <p className="mt-3 text-xs text-muted-foreground">0 open · 0 visitors this month</p>
                     </CardContent>
                   </Card>
                 </Link>

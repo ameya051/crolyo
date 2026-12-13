@@ -55,7 +55,7 @@ export function SiteSwitcher({ sites }: { sites: Site[] }) {
           <DropdownMenuLabel>Your sites</DropdownMenuLabel>
           <DropdownMenuItem
             onClick={() => router.push("/overview")}
-            className={cn(!currentSite && "text-brand")}
+            className={cn(!currentSite && "font-medium text-foreground")}
           >
             <LayoutGridIcon className="size-4" />
             <span>Overview</span>
@@ -69,10 +69,10 @@ export function SiteSwitcher({ sites }: { sites: Site[] }) {
               <DropdownMenuItem
                 key={site.id}
                 onClick={() => router.push(`/sites/${site.id}`)}
-                className={cn(isActive && "text-brand")}
+                className={cn(isActive && "font-medium text-foreground")}
               >
                 <span
-                  className="size-2 rounded-full"
+                  className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: site.primaryColor }}
                   aria-hidden
                 />

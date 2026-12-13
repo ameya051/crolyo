@@ -45,3 +45,5 @@ next-env.d.ts
 seo-branch-review.md
 .env.local
 .env
+widget-cdn-plan.md
+langgraph-agent-plan.md

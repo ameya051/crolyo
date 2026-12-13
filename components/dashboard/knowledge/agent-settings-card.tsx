@@ -45,17 +45,17 @@ export function AgentSettingsCard({ site, readySourceCount }: { site: Site; read
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <BotIcon className="size-5" />
             </span>
             <div>
               <CardTitle>AI agent</CardTitle>
               <CardDescription>
-                Answers low-risk questions from your knowledge base and hands everything else to your team in Slack.
+                Answers low-risk questions from your knowledge base and hands everything else to your team in Slack
               </CardDescription>
             </div>
           </div>
-          <StatusBadge tone={saved.enabled ? "success" : "muted"} dot={saved.enabled}>
+          <StatusBadge tone={saved.enabled ? "success" : "muted"}>
             {saved.enabled ? "On" : "Off"}
           </StatusBadge>
         </div>
@@ -96,7 +96,7 @@ export function AgentSettingsCard({ site, readySourceCount }: { site: Site; read
             placeholder="E.g. Keep a friendly, casual tone. Always hand off questions about enterprise pricing."
             onChange={(event) => setInstructions(event.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {instructions.length.toLocaleString()} / {MAX_INSTRUCTIONS.toLocaleString()}
           </p>
         </div>
