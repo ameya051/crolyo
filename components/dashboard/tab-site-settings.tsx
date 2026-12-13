@@ -92,7 +92,7 @@ export function TabSiteSettings({ site }: { site: Site }) {
     <div className="space-y-8">
       <form onSubmit={handleSave} className="space-y-5">
         <section className="space-y-4">
-          <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+          <h2 className="text-base font-medium text-foreground">
             Site details
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -145,14 +145,14 @@ export function TabSiteSettings({ site }: { site: Site }) {
       <Separator />
 
       <section className="space-y-4">
-        <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+        <h2 className="text-base font-medium text-foreground">
           Danger zone
         </h2>
         <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-medium text-foreground">Delete this site</p>
             <p className="text-xs text-muted-foreground">
-              Permanently remove {site.name}, its widget config, and all conversations.
+              Permanently remove {site.name}, its widget config and all conversations
             </p>
           </div>
           <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

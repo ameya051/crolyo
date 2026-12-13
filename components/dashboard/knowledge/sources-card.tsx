@@ -62,15 +62,15 @@ export function SourcesCard({ site, sources, isLoading, loadError, onChanged }: 
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <LibraryIcon className="size-5" />
             </span>
             <div>
               <CardTitle>Knowledge sources</CardTitle>
-              <CardDescription>Web pages, documents and text the agent can answer from.</CardDescription>
+              <CardDescription>Web pages, documents and text the agent can answer from</CardDescription>
             </div>
           </div>
-          <AddSourceDialog siteId={site.id} onAdded={onChanged} />
+          <AddSourceDialog siteId={site.id} siteDomain={site.domain} onAdded={onChanged} />
         </div>
       </CardHeader>
       <CardContent>
@@ -121,7 +121,7 @@ function SourceStatus({ source }: { source: KnowledgeSource }) {
     );
   }
   return (
-    <StatusBadge tone="success" dot>
+    <StatusBadge tone="success">
       Ready
     </StatusBadge>
   );

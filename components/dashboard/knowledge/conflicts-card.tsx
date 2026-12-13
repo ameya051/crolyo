@@ -10,7 +10,7 @@ export function ConflictsCard({ conflicts }: { conflicts: KnowledgeConflict[] })
     <Card className="[--card-spacing:1.5rem]">
       <CardHeader>
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <GitCompareArrowsIcon className="size-5" />
           </span>
           <div>

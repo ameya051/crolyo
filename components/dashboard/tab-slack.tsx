@@ -57,7 +57,7 @@ export function TabSlack({ site }: { site: Site }) {
         return;
       }
       posthog.capture("slack_disconnected", { site_id: site.id });
-      toast.success("Slack workspace disconnected.");
+      toast.success("Slack workspace disconnected");
       await refresh();
     } catch {
       toast.error("Could not disconnect Slack. Please try again.");
@@ -72,24 +72,22 @@ export function TabSlack({ site }: { site: Site }) {
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-lg bg-slack-aubergine/10 text-slack-aubergine dark:bg-slack-aubergine/20 dark:text-purple-300">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <MessageSquareIcon className="size-5" />
               </span>
               <div>
                 <CardTitle>{site.slackWorkspaceName ?? "Not connected"}</CardTitle>
                 <CardDescription>
                   {channelConnected
-                    ? "Visitor messages route into this Slack workspace."
+                    ? "Visitor messages route into this Slack workspace"
                     : workspaceConnected
-                      ? "Pick a channel to start receiving visitor messages."
-                      : "Connect Slack to start receiving visitor messages."}
+                      ? "Pick a channel to start receiving visitor messages"
+                      : "Connect Slack to start receiving visitor messages"}
                 </CardDescription>
               </div>
             </div>
             <StatusBadge
               tone={channelConnected ? "success" : workspaceConnected ? "warning" : "muted"}
-              dot={channelConnected}
-              pulse={channelConnected}
             >
               {channelConnected ? "Connected" : workspaceConnected ? "Setup incomplete" : "Not connected"}
             </StatusBadge>
@@ -111,13 +109,13 @@ export function TabSlack({ site }: { site: Site }) {
           <CardContent>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <MessageSquareIcon className="size-3.5" /> Workspace
                 </dt>
                 <dd className="mt-1 text-sm text-foreground">{site.slackWorkspaceName}</dd>
               </div>
               <div>
-                <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <HashIcon className="size-3.5" /> Channel
                 </dt>
                 <dd className="mt-1 text-sm text-foreground">#{site.slackChannelName}</dd>
@@ -278,8 +276,7 @@ function ChannelPicker({
             </option>
             {channels?.map((channel) => (
               <option key={channel.id} value={channel.id}>
-                {channel.isPrivate ? "🔒 " : "#"}
-                {channel.name}
+                {channel.isPrivate ? `${channel.name} (private)` : `#${channel.name}`}
               </option>
             ))}
           </select>
@@ -294,8 +291,8 @@ function ChannelPicker({
           </Button>
         </div>
       )}
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <LockIcon className="size-3" />
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <LockIcon className="size-3.5" />
         Private channels show up after you invite @Crolyo to them in Slack.
       </p>
       <div className="mt-1 flex gap-3">

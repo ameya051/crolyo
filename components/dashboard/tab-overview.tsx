@@ -1,4 +1,4 @@
-import { ClockIcon, MessageCircleIcon, MessageSquareIcon, UsersIcon } from "lucide-react";
+import { MessageCircleIcon } from "lucide-react";
 
 import type { Conversation, OverviewStats, Site } from "@/lib/types";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -22,25 +22,22 @@ export function TabOverview({ site, stats, conversations }: TabOverviewProps) {
           value={stats.openConversations}
           hint={stats.openConversations > 0 ? "Live now" : "No live chats"}
           live={stats.openConversations > 0}
-          icon={<MessageSquareIcon className="size-4 text-muted-foreground" />}
         />
         <StatCard
           label="Visitors this month"
           value={stats.totalVisitorsThisMonth.toLocaleString()}
           hint="Across all pages"
-          icon={<UsersIcon className="size-4 text-muted-foreground" />}
         />
         <StatCard
           label="Avg. response time"
           value={stats.avgResponseTime}
           hint="First agent reply"
-          icon={<ClockIcon className="size-4 text-muted-foreground" />}
         />
       </div>
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="tracking-wide text-sm font-medium uppercase text-foreground">
+          <h2 className="text-base font-medium text-foreground">
             Recent conversations
           </h2>
           {conversations.length > 0 ? (
@@ -59,7 +56,7 @@ export function TabOverview({ site, stats, conversations }: TabOverviewProps) {
           <EmptyState
             icon={<MessageCircleIcon className="size-6" />}
             title="No conversations yet"
-            description={`Once visitors start chatting on ${site.domain}, their messages will show up here — and land in your Slack channel.`}
+            description={`Once visitors start chatting on ${site.domain}, their messages will show up here — and land in your Slack channel`}
           />
         )}
       </section>

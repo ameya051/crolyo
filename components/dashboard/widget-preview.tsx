@@ -43,7 +43,7 @@ export function WidgetPreview({ primaryColor, welcomeMessage, siteName }: Widget
               className="ml-auto max-w-[75%] rounded-2xl rounded-br-md px-3 py-2 text-xs"
               style={{ backgroundColor: primaryColor, color: onColor }}
             >
-              Hi! Quick question about pricing.
+              Hi, quick question about pricing
             </div>
           </div>
           <div className="px-2.5">

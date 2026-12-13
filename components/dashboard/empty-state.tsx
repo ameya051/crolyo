@@ -17,14 +17,14 @@ export function EmptyState({ icon, title, description, action, className }: Empt
       )}
     >
       {icon ? (
-        <div className="mb-4 flex size-12 items-center justify-center rounded-lg border border-border bg-brand/10 text-brand">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
           {icon}
         </div>
       ) : null}
-      <h3 className="text-lg font-medium tracking-tight text-foreground">
+      <h3 className="text-lg font-medium text-foreground">
         {title}
       </h3>
-      <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">{description}</p>
+      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );

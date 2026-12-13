@@ -14,26 +14,10 @@ export default function DashboardLoading() {
               <Skeleton className="size-2.5 rounded-full" />
               <Skeleton className="h-5 w-32" />
             </div>
-            <Skeleton className="mt-3 h-4 w-40" />
-            <div className="mt-4 flex gap-2">
-              <Skeleton className="h-6 w-20 rounded-full" />
-              <Skeleton className="h-6 w-24 rounded-full" />
-            </div>
-            <Skeleton className="mt-4 h-3 w-48" />
+            <Skeleton className="mt-2 h-3 w-40" />
+            <Skeleton className="mt-5 h-4 w-28" />
           </div>
         ))}
-      </div>
-      <div className="space-y-3">
-        <Skeleton className="h-5 w-32" />
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-3.5">
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-3 w-12" />
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
