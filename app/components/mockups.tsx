@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/* Static product mockups for the marketing pages: flat, 1px borders, no glow. */
+/* Static product mockups for the marketing pages: soft corners, quiet shadows. */
 
 export function SlackIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
@@ -16,14 +16,16 @@ export function SlackIcon({ className = "w-4 h-4" }: { className?: string }) {
 function WindowDots() {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="size-2.5 rounded-full border border-border bg-muted" />
-      <span className="size-2.5 rounded-full border border-border bg-muted" />
-      <span className="size-2.5 rounded-full border border-border bg-muted" />
+      <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+      <span className="size-2.5 rounded-full bg-[#febc2e]" />
+      <span className="size-2.5 rounded-full bg-[#28c840]" />
     </div>
   );
 }
 
-/** Neutral app window: title bar with three dots, then content. */
+const mockShadow = "shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_-12px_rgba(0,0,0,0.18)]";
+
+/** App window: title bar with traffic lights, then content. */
 export function WindowFrame({
   title,
   children,
@@ -34,10 +36,12 @@ export function WindowFrame({
   className?: string;
 }) {
   return (
-    <div className={`w-full overflow-hidden rounded-lg border border-border bg-background text-left ${className}`}>
+    <div
+      className={`w-full overflow-hidden rounded-2xl border border-border bg-background text-left ${mockShadow} ${className}`}
+    >
       <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
         <WindowDots />
-        {title && <span className="tracking-wide text-xs uppercase text-muted-foreground">{title}</span>}
+        {title && <span className="text-xs font-medium text-muted-foreground">{title}</span>}
       </div>
       {children}
     </div>
@@ -49,7 +53,7 @@ export function WindowFrame({
 export type ChatMessage = {
   from: "visitor" | "team";
   text: string;
-  /** Small mono caption above a team message, e.g. "AI agent". */
+  /** Small caption above a team message, e.g. "AI agent". */
   label?: string;
 };
 
@@ -59,34 +63,48 @@ const defaultChat: ChatMessage[] = [
   { from: "visitor", text: "Perfect, signing up now." },
 ];
 
-export function ChatWidgetMock({ messages = defaultChat }: { messages?: ChatMessage[] }) {
+export function ChatWidgetMock({
+  messages = defaultChat,
+  typing = false,
+}: {
+  messages?: ChatMessage[];
+  /** Shows a typing indicator under the last message. */
+  typing?: boolean;
+}) {
   return (
-    <div className="w-full max-w-[340px] overflow-hidden rounded-lg border border-border bg-background text-left">
+    <div
+      className={`w-full max-w-[340px] overflow-hidden rounded-3xl border border-border bg-background text-left ${mockShadow}`}
+    >
       <div className="flex items-center gap-3 border-b border-border px-4 py-3">
         <div className="relative">
-          <div className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
+          <div className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-gradient-start to-gradient-end text-sm font-semibold text-white">
             C
           </div>
           <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-background bg-slack-green" />
         </div>
         <div>
-          <p className="text-sm font-medium text-foreground">Crolyo Support</p>
+          <p className="text-sm font-semibold text-foreground">Crolyo Support</p>
           <p className="text-xs text-muted-foreground">Usually replies in minutes</p>
         </div>
       </div>
 
-      <div className="flex min-h-[200px] flex-col justify-end gap-3 px-4 py-5">
+      <div className="flex min-h-[236px] flex-col justify-end gap-2.5 px-4 py-5">
         {messages.map((msg, i) => (
-          <div key={i} className={`flex ${msg.from === "visitor" ? "justify-end" : "justify-start"}`}>
+          <div
+            key={i}
+            className={`flex animate-in fade-in slide-in-from-bottom-2 duration-500 ${
+              msg.from === "visitor" ? "justify-end" : "justify-start"
+            }`}
+          >
             <div
-              className={`max-w-[80%] rounded-lg px-3.5 py-2 text-sm leading-relaxed ${
+              className={`max-w-[80%] rounded-[1.1rem] px-3.5 py-2 text-sm leading-relaxed ${
                 msg.from === "visitor"
-                  ? "bg-foreground text-background"
-                  : "border border-border bg-muted/60 text-foreground"
+                  ? "rounded-br-md bg-brand text-white"
+                  : "rounded-bl-md bg-tile text-foreground"
               }`}
             >
               {msg.label && (
-                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-brand">
+                <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-brand">
                   {msg.label}
                 </span>
               )}
@@ -94,14 +112,29 @@ export function ChatWidgetMock({ messages = defaultChat }: { messages?: ChatMess
             </div>
           </div>
         ))}
+        {typing && (
+          <div className="flex animate-in fade-in duration-300">
+            <div className="flex items-center gap-1 rounded-[1.1rem] rounded-bl-md bg-tile px-3.5 py-3">
+              {[0, 150, 300].map((delay) => (
+                <span
+                  key={delay}
+                  className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60"
+                  style={{ animationDelay: `${delay}ms` }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="border-t border-border px-4 py-3">
-        <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+        <div className="flex items-center justify-between rounded-full bg-tile px-4 py-2">
           <span className="text-sm text-muted-foreground">Type a message…</span>
-          <svg className="size-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-          </svg>
+          <span className="flex size-6 items-center justify-center rounded-full bg-brand text-white">
+            <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+            </svg>
+          </span>
         </div>
       </div>
     </div>
@@ -134,25 +167,39 @@ const defaultThread: SlackMessage[] = [
 export function SlackThreadMock({
   channel = "support",
   messages = defaultThread,
+  className = "",
 }: {
   channel?: string;
   messages?: SlackMessage[];
+  className?: string;
 }) {
   const [root, ...replies] = messages;
   return (
-    <div className="w-full max-w-[380px] overflow-hidden rounded-lg border border-[#3f4144] bg-[#1a1d21] text-left">
+    <div
+      className={`w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#3f4144] bg-[#1a1d21] text-left ${mockShadow} ${className}`}
+    >
       <div className="flex items-center gap-2 border-b border-[#3f4144] bg-[#222529] px-4 py-2.5">
         <SlackIcon className="size-3.5" />
         <span className="text-sm font-bold text-[#d1d2d3]">#{channel}</span>
       </div>
       <div className="space-y-3 p-4">
-        <SlackRow message={root} />
-        <div className="ml-4 space-y-3 border-l-2 border-[#3f4144] pl-4">
-          {replies.map((reply, i) => (
-            <SlackRow key={i} message={reply} small />
-          ))}
-          <div className="rounded-md border border-[#3f4144] px-3 py-1.5 text-[13px] text-[#ababad]">Reply…</div>
-        </div>
+        {root ? (
+          <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <SlackRow message={root} />
+          </div>
+        ) : (
+          <p className="py-2 text-[13px] text-[#ababad]">Waiting for visitors…</p>
+        )}
+        {root && (
+          <div className="ml-4 space-y-3 border-l-2 border-[#3f4144] pl-4">
+            {replies.map((reply, i) => (
+              <div key={i} className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+                <SlackRow message={reply} small />
+              </div>
+            ))}
+            <div className="rounded-md border border-[#3f4144] px-3 py-1.5 text-[13px] text-[#ababad]">Reply…</div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -183,25 +230,30 @@ function SlackRow({ message, small = false }: { message: SlackMessage; small?: b
   );
 }
 
-/* ─── Phone with a Slack notification ─── */
+/* ─── Phone lock screen with a Slack notification ─── */
 
 export function PhoneMock() {
   return (
-    <div className="relative flex h-[320px] w-[170px] flex-col rounded-[2rem] border-4 border-foreground/80 bg-background">
-      <div className="mx-auto mt-2 h-4 w-16 rounded-full bg-foreground/80" />
-      <div className="mx-2 mt-4 flex items-start gap-2 rounded-lg border border-border bg-muted/60 p-2.5">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-slack-aubergine">
-          <SlackIcon className="size-3.5" />
+    <div className="relative h-[400px] w-[200px] shrink-0 rounded-[2.75rem] border-[6px] border-[#1d1d1f] bg-[#1d1d1f] shadow-[0_30px_60px_-20px_rgba(0,0,0,0.45)] dark:border-[#3a3a3c]">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-[2.3rem] bg-[radial-gradient(120%_80%_at_20%_0%,#fb923c_0%,#c2410c_45%,#3b0764_100%)]">
+        <div className="mx-auto mt-2.5 h-[22px] w-[72px] rounded-full bg-black" />
+        <div className="mt-6 text-center text-white">
+          <p className="text-[11px] font-medium opacity-80">Tuesday, December 15</p>
+          <p className="text-[56px] font-semibold leading-none tracking-tight">9:41</p>
         </div>
-        <div className="min-w-0 text-left">
-          <p className="text-[10px] font-semibold text-foreground">#support</p>
-          <p className="text-[10px] leading-snug text-muted-foreground">Visitor: Do you offer annual plans?</p>
+        <div className="mx-2.5 mt-auto mb-10 flex items-start gap-2 rounded-2xl bg-white/25 p-2.5 text-left backdrop-blur-md">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white">
+            <SlackIcon className="size-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] font-semibold text-white">#support</p>
+              <p className="text-[9px] text-white/70">now</p>
+            </div>
+            <p className="text-[10px] leading-snug text-white/90">Visitor: Do you offer annual plans?</p>
+          </div>
         </div>
-      </div>
-      <div className="flex-1 space-y-2.5 p-4">
-        <div className="h-2 w-1/2 rounded-full bg-muted" />
-        <div className="h-2 w-3/4 rounded-full bg-muted" />
-        <div className="h-24 w-full rounded-lg bg-muted" />
+        <div className="mx-auto mb-2 h-1 w-20 rounded-full bg-white/70" />
       </div>
     </div>
   );
@@ -215,20 +267,20 @@ const sources = [
   { kind: "Text", name: "Refund policy", meta: "Pasted" },
 ];
 
-export function KnowledgeMock() {
+export function KnowledgeMock({ className = "max-w-[440px]" }: { className?: string }) {
   return (
-    <WindowFrame title="Knowledge" className="max-w-[440px]">
+    <WindowFrame title="Knowledge" className={className}>
       <ul>
         {sources.map((source) => (
           <li key={source.name} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
-            <span className="w-11 shrink-0 rounded border border-border py-0.5 text-center tracking-wide text-[10px] uppercase text-muted-foreground">
+            <span className="w-11 shrink-0 rounded-md bg-tile py-0.5 text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               {source.kind}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{source.name}</p>
               <p className="text-xs text-muted-foreground">{source.meta}</p>
             </div>
-            <span className="flex items-center gap-1.5 tracking-wide text-[10px] uppercase text-foreground">
+            <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-foreground">
               <span className="size-1.5 rounded-full bg-slack-green" />
               Ready
             </span>
@@ -241,9 +293,9 @@ export function KnowledgeMock() {
 
 /* ─── Embed snippet ─── */
 
-export function CodeMock() {
+export function CodeMock({ className = "max-w-[520px]" }: { className?: string }) {
   return (
-    <WindowFrame title="index.html" className="max-w-[520px]">
+    <WindowFrame title="index.html" className={className}>
       <pre className="overflow-x-auto p-5 font-mono text-[12px] leading-relaxed sm:text-[13px]">
         <code>
           <span className="text-muted-foreground">{"<!-- Paste before </body> -->"}</span>
@@ -269,19 +321,43 @@ export function CodeMock() {
 
 const slackSteps = ["Workspace connected", "Channel #support selected", "Crolyo joined the channel"];
 
-export function ConnectSlackMock() {
+export function ConnectSlackMock({ className = "max-w-[400px]" }: { className?: string }) {
   return (
-    <WindowFrame title="Slack" className="max-w-[400px]">
+    <WindowFrame title="Slack" className={className}>
       <ul>
         {slackSteps.map((step) => (
           <li key={step} className="flex items-center gap-3 border-b border-border px-4 py-3.5 last:border-b-0">
-            <svg className="size-4 shrink-0 text-slack-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-slack-green text-white">
+              <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </span>
             <span className="text-sm text-foreground">{step}</span>
           </li>
         ))}
       </ul>
+    </WindowFrame>
+  );
+}
+
+/* ─── Create a site form ─── */
+
+export function NewSiteMock({ className = "max-w-[400px]" }: { className?: string }) {
+  return (
+    <WindowFrame title="New site" className={className}>
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-muted-foreground">Name</span>
+          <span className="rounded-lg border border-border px-3 py-2 text-sm text-foreground">Acme Store</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-muted-foreground">Domain</span>
+          <span className="rounded-lg border border-border px-3 py-2 text-sm text-foreground">acme.store</span>
+        </div>
+        <span className="mt-1 rounded-full bg-foreground py-2 text-center text-sm font-medium text-background">
+          Create site
+        </span>
+      </div>
     </WindowFrame>
   );
 }
@@ -293,13 +369,13 @@ const sites = [
   { initial: "D", name: "Acme Docs", domain: "docs.acme.dev", channel: "support-docs" },
 ];
 
-export function SitesMock() {
+export function SitesMock({ className = "max-w-[400px]" }: { className?: string }) {
   return (
-    <WindowFrame title="Sites" className="max-w-[400px]">
+    <WindowFrame title="Sites" className={className}>
       <ul>
         {sites.map((site) => (
           <li key={site.domain} className="flex items-center gap-3 border-b border-border px-4 py-3">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-xs font-semibold text-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-tile text-xs font-semibold text-foreground">
               {site.initial}
             </div>
             <div className="min-w-0 flex-1">
