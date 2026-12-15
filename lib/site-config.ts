@@ -9,7 +9,7 @@ export const SITE_NAME = "Crolyo";
 
 /**
  * One-sentence definition of the product, used verbatim by the homepage JSON-LD, llms.txt and /docs.
- * The hero subtitle (HeroSection.tsx) is the same sentence without the "Crolyo is live chat…" opening,
+ * The hero subtitle (app/(home)/_components/hero.tsx) is the same sentence without the "Crolyo is live chat…" opening,
  * which the headline already covers; keep the two in step.
  */
 export const PRODUCT_DEFINITION =
