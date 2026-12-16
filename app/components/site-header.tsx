@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import Image from "next/image";
+import { LogoMark } from "@/components/brand/logo-mark";
 
 const navLink =
   "rounded-lg px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-brand";
@@ -19,7 +19,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 flex h-14 items-center justify-between border-b border-border bg-background px-4 md:px-6">
       <div className="flex items-center gap-6">
         <Link href="/" className="flex items-center hover:opacity-70">
-          <Image src="/logo.png" alt="Crolyo Logo" width={32} height={32} className="size-8 object-contain" />
+          <LogoMark className="mr-2" />
           <span className="text-lg font-semibold tracking-tight text-foreground">Crolyo</span>
         </Link>
         <nav className="hidden items-center gap-1 sm:flex">
