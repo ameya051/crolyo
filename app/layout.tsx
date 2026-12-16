@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     images: [
       {
         // Bump ?v= whenever the image changes: social platforms cache previews by URL.
-        url: "/opengraph-image.png?v=2",
+        url: "/opengraph-image.png?v=3",
         width: 1200,
         height: 630,
         alt: "Crolyo: live chat for teams who live in Slack",
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ["/opengraph-image.png?v=2"],
+    images: ["/opengraph-image.png?v=3"],
   },
 };
 

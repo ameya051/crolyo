@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 
 const columns = [
@@ -53,7 +53,7 @@ export function SiteFooter() {
 
       <div className="flex flex-col items-center justify-between gap-4 px-4 py-4 sm:flex-row md:px-6">
         <div className="flex items-center gap-2">
-          <Image src="/logo.png" alt="" width={24} height={24} className="size-6 object-contain" />
+          <LogoMark className="size-6" />
           <p className="tracking-wide text-xs uppercase text-muted-foreground">
             &copy; {new Date().getFullYear()} •{" "}
             <a
