@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import HeroSection from "@/app/components/HeroSection";
 import FeatureStrip from "@/app/components/FeatureStrip";
 import FactsRow from "@/app/components/FactsRow";
@@ -154,6 +155,11 @@ export default function Home() {
         <CtaSection />
       </main>
       <SiteFooter />
+      <Script
+        src={`${SITE_URL}/widget.js`}
+        data-site-id="807f5b1d-bfd8-4c6e-b192-4e59c5c950df"
+        strategy="afterInteractive"
+      />
     </>
   );
 }
