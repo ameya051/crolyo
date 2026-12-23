@@ -44,8 +44,15 @@ export async function readVisitorMessageId(request: Request): Promise<string> {
   return id;
 }
 
+/**
+ * Browsers omit Origin on same-origin GETs, which happens when the widget runs
+ * on Crolyo's own site. Sec-Fetch-Site can't be set by page scripts, so it
+ * tells us the origin is our own.
+ */
 export function getRequestOrigin(request: Request): string | null {
-  const origin = request.headers.get("origin");
+  const origin =
+    request.headers.get("origin") ??
+    (request.headers.get("sec-fetch-site") === "same-origin" ? request.url : null);
   if (!origin) return null;
 
   try {
