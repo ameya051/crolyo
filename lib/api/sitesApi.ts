@@ -10,17 +10,19 @@ import type {
   SitePublicRow,
   SiteResponse,
   SitesResponse,
+  SlackWorkspacesResponse,
   UpdateSiteRequest,
 } from "@/lib/types";
 import {
   createSiteSchema,
   deleteSiteSchema,
+  MAX_SITES_PER_USER,
   normalizeDomain,
   updateSiteSchema,
 } from "@/lib/validations/site";
 
 const SITE_PUBLIC_SELECT =
-  "id, user_id, name, primary_color, welcome_message, allowed_domains, created_at, updated_at, slack_workspace_id, slack_channel_id, slack_workspace_name, slack_channel_name, ai_agent_enabled, ai_agent_instructions" as const;
+  "id, user_id, name, primary_color, welcome_message, allowed_domains, created_at, updated_at, slack_connection_id, slack_channel_id, slack_channel_name, slack_connection:slack_connections!sites_slack_connection_fkey(workspace_name), ai_agent_enabled, ai_agent_instructions" as const;
 
 // The CDN copy of the widget config is best-effort: if publishing fails, the
 // save still succeeds and the widget falls back to /api/widget/config.
@@ -35,7 +37,7 @@ async function syncWidgetConfig(siteId: string, action: "publish" | "unpublish")
 
 function mapSiteRow(row: SitePublicRow): Site {
   const allowedDomains = row.allowed_domains ?? [];
-  const slackConnected = Boolean(row.slack_channel_id && row.slack_workspace_id);
+  const slackConnected = Boolean(row.slack_channel_id && row.slack_connection_id);
 
   return {
     id: row.id,
@@ -45,7 +47,9 @@ function mapSiteRow(row: SitePublicRow): Site {
     welcomeMessage: row.welcome_message,
     allowedDomains,
     slackStatus: slackConnected ? "connected" : "disconnected",
-    slackWorkspaceName: row.slack_workspace_name ?? null,
+    slackConnectionId: row.slack_connection_id ?? null,
+    slackWorkspaceName: row.slack_connection?.workspace_name ?? null,
+    slackChannelId: row.slack_channel_id ?? null,
     slackChannelName: row.slack_channel_name ?? null,
     aiAgentEnabled: row.ai_agent_enabled ?? false,
     aiAgentInstructions: row.ai_agent_instructions ?? "",
@@ -67,7 +71,7 @@ export async function listSites(): Promise<SitesResponse> {
   }
 
   clientLogger.info("sites.list.succeeded", { siteCount: data.length });
-  return { sites: (data as SitePublicRow[]).map(mapSiteRow) };
+  return { sites: (data as unknown as SitePublicRow[]).map(mapSiteRow) };
 }
 
 export async function getSiteById(id: string): Promise<SiteResponse> {
@@ -85,7 +89,7 @@ export async function getSiteById(id: string): Promise<SiteResponse> {
   }
 
   clientLogger.info("sites.get.succeeded", { siteId: id, found: Boolean(data) });
-  return { site: data ? mapSiteRow(data as SitePublicRow) : null };
+  return { site: data ? mapSiteRow(data as unknown as SitePublicRow) : null };
 }
 
 export async function createSite(req: CreateSiteRequest): Promise<SiteMutationResponse> {
@@ -119,6 +123,10 @@ export async function createSite(req: CreateSiteRequest): Promise<SiteMutationRe
     .select(SITE_PUBLIC_SELECT)
     .single();
 
+  if (error?.message === "site_limit_reached") {
+    clientLogger.warn("sites.create.limit_reached");
+    return { error: `You've reached the ${MAX_SITES_PER_USER}-site limit.` };
+  }
   if (error || !data) {
     clientLogger.error("sites.create.failed", error, { errorCode: error?.code });
     return { error: "Could not create the site. Please try again." };
@@ -126,7 +134,7 @@ export async function createSite(req: CreateSiteRequest): Promise<SiteMutationRe
 
   clientLogger.info("sites.create.succeeded", { siteId: data.id });
   await syncWidgetConfig(data.id, "publish");
-  return { site: mapSiteRow(data as SitePublicRow) };
+  return { site: mapSiteRow(data as unknown as SitePublicRow) };
 }
 
 export async function updateSite(req: UpdateSiteRequest): Promise<SiteMutationResponse> {
@@ -163,7 +171,65 @@ export async function updateSite(req: UpdateSiteRequest): Promise<SiteMutationRe
 
   clientLogger.info("sites.update.succeeded", { siteId: data.id });
   await syncWidgetConfig(data.id, "publish");
-  return { site: mapSiteRow(data as SitePublicRow) };
+  return { site: mapSiteRow(data as unknown as SitePublicRow) };
+}
+
+export async function listSlackWorkspaces(): Promise<SlackWorkspacesResponse> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("slack_connections")
+    .select("id, workspace_name")
+    .order("workspace_name", { ascending: true });
+
+  if (error) {
+    clientLogger.error("slack.workspaces.list.failed", error, { errorCode: error.code });
+    return { workspaces: [], error: "Could not load your Slack workspaces. Please try again." };
+  }
+  return { workspaces: data.map((row) => ({ id: row.id as string, name: row.workspace_name as string })) };
+}
+
+async function updateSiteSlack(
+  siteId: string,
+  values: Record<string, string | null>,
+  action: "link" | "unlink"
+): Promise<SiteMutationResponse> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("sites")
+    .update({ ...values, slack_channel_id: null, slack_channel_name: null })
+    .eq("id", siteId)
+    .select(SITE_PUBLIC_SELECT)
+    .single();
+
+  if (error || !data) {
+    clientLogger.error(`sites.slack.${action}_failed`, error, { siteId, errorCode: error?.code });
+    return { error: "Could not update Slack for this site. Please try again." };
+  }
+  clientLogger.info(`sites.slack.${action}_succeeded`, { siteId });
+  return { site: mapSiteRow(data as unknown as SitePublicRow) };
+}
+
+/**
+ * Points a site at a workspace the user already connected, without another trip through Slack.
+ * The database rejects a connection that belongs to someone else.
+ */
+export async function linkSlackWorkspace(siteId: string, connectionId: string): Promise<SiteMutationResponse> {
+  return updateSiteSlack(siteId, { slack_connection_id: connectionId }, "link");
+}
+
+/** Disconnects one site. The workspace stays connected for the user's other sites. */
+export async function unlinkSlack(siteId: string): Promise<SiteMutationResponse> {
+  return updateSiteSlack(
+    siteId,
+    {
+      slack_connection_id: null,
+      // Legacy columns: left set, backfill_slack_connections() would link the site again.
+      slack_workspace_id: null,
+      slack_workspace_name: null,
+      slack_bot_token: null,
+    },
+    "unlink"
+  );
 }
 
 export async function deleteSite(req: DeleteSiteRequest): Promise<DeleteSiteResponse> {

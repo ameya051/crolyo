@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { AccountSettings } from "@/components/dashboard/account-settings";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { SlackWorkspaces } from "@/components/dashboard/slack-workspaces";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -29,7 +30,8 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Settings" description="Your profile, appearance and account" />
+      <PageHeader title="Settings" description="Your Slack workspaces, profile, appearance and account" />
+      <SlackWorkspaces />
       <AccountSettings profile={{ fullName, email, avatarUrl }} />
     </div>
   );

@@ -36,6 +36,6 @@ if (siteError || !site) throw siteError ?? new Error("Site not found");
 const result = await runTurn({
   conversationId: message.conversation_id as string,
   visitorMessageId,
-  site: site as WidgetSite,
+  site: site as unknown as WidgetSite,
 });
 console.log("\nresult:", result);

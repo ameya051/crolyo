@@ -74,13 +74,16 @@ graph TD
 
 ## 4. Database Schema (Simplified Per-User Model)
 
-We are using a streamlined schema: 1 User -> N Sites. Each Site acts as the container for the widget configuration, Slack Bot token, and chat routing.
+We are using a streamlined schema: 1 User -> N Sites. A user can have up to 10 sites. Each Site holds its widget configuration and the Slack channel its chats go to. Slack workspaces belong to the user, so several sites can share one.
 
 ### Entity Relationship Diagram
 
 ```mermaid
 erDiagram
     USERS ||--o{ SITES : "owns"
+    USERS ||--o{ SLACK_CONNECTIONS : "connects"
+    SLACK_CONNECTIONS ||--o{ SITES : "used by"
+    SLACK_CONNECTIONS ||--o{ CONVERSATIONS : "holds thread of"
     SITES ||--o{ CONVERSATIONS : "receives"
     CONVERSATIONS ||--o{ MESSAGES : "contains"
 
@@ -96,8 +99,7 @@ erDiagram
         uuid id PK
         uuid user_id FK
         string name
-        string slack_workspace_id
-        string slack_bot_token "Bot Token for this specific site"
+        uuid slack_connection_id FK "Must belong to the same user"
         string slack_channel_id "Where this site's chats are routed"
         string primary_color
         string welcome_message
@@ -106,10 +108,22 @@ erDiagram
         timestamp updated_at
     }
 
+    SLACK_CONNECTIONS {
+        uuid id PK
+        uuid user_id FK
+        string workspace_id "Unique per user"
+        string workspace_name
+        string bot_token "Encrypted; service role only"
+        timestamp created_at
+        timestamp updated_at
+    }
+
     CONVERSATIONS {
         uuid id PK
         uuid site_id FK
         string visitor_id "Fingerprint / Cookie ID"
+        uuid slack_connection_id FK "Workspace the thread is in"
+        string slack_channel_id "Channel the thread is in"
         string slack_thread_ts "Timestamp of root message"
         string status "enum: open, closed"
         timestamp created_at
@@ -129,8 +143,9 @@ erDiagram
 
 ### Table Definitions
 *   **`users`**: Individual dashboard users (e.g., Indie Hackers, Founders).
-*   **`sites`**: A combined entity representing the website, its widget settings, and its Slack integration. If a user has two websites, they will create two `sites` records and authorize the Slack bot twice (once for each site).
-*   **`conversations`**: Support threads tied to a specific site. Maps a unique visitor to a specific `thread_ts` in a Slack channel.
+*   **`sites`**: The website, its widget settings, and where its chats go in Slack (a connection and a channel). A trigger limits each user to 10.
+*   **`slack_connections`**: A Slack workspace a user has authorized, with its bot token. Authorized once and reused by any of the user's sites, which may even share a channel. Deleting one clears the channel of its sites and the threads of its conversations.
+*   **`conversations`**: Support threads tied to a specific site. Maps a unique visitor to a Slack thread (workspace, channel and `slack_thread_ts`). The thread's location is stored here, not read from the site, so open chats survive a site changing channel.
 *   **`messages`**: Individual chat messages. Differentiated by `sender_type` (`visitor`, `agent` for a human in Slack, `ai` for the AI agent). `metadata` stores the agent's decision, risk level and the chunks it used.
 *   **`knowledge_sources`**: A site's knowledge base entries: web links (one page or a same-site crawl of up to 20 pages), uploaded documents (PDF, DOCX, TXT, Markdown in the private `knowledge-files` Storage bucket) and pasted text. `active_version` points at the live version.
 *   **`knowledge_pages`** / **`knowledge_chunks`**: The fetched pages/documents and their chunks, per version. Chunks carry a content hash, a generated full-text `tsvector`, and a pgvector embedding (1024 dims) with the model that produced it.
@@ -158,7 +173,8 @@ All fixed value sets are Postgres enums (`conversation_mode`, `message_sender_ty
 
 ### 4.3 Slack Integration
 *   `GET /api/slack/install`: Initiates Slack OAuth flow.
-*   `GET /api/slack/oauth_redirect`: Exchanges code for access token and saves it to the `sites` table.
+*   `GET /api/slack/oauth_redirect`: Exchanges code for access token and saves it to `slack_connections`, then links the site.
+*   `DELETE /api/slack/disconnect?connection_id={id}`: Removes a workspace from all of the user's sites. Uninstalls the Slack app unless another account uses that workspace. (Disconnecting one site is a plain `sites` update.)
 *   `POST /slack/events`: The webhook endpoint Slack hits when an event occurs. 
 
 ---
@@ -224,7 +240,7 @@ A Python service in `services/ingest-worker`, deployed on AWS ECS Fargate (`infr
 
 1.  **Slack Signature Verification**: Verify the `X-Slack-Signature` on all requests to `/slack/events`.
 2.  **CORS & Allowed Domains**: Enforce CORS rules based on the `allowed_domains` specified in `sites`.
-3.  **Token Storage**: Slack bot tokens (`xoxb-`) must be securely encrypted at rest within the database.
+3.  **Token Storage**: Slack bot tokens (`xoxb-`) are encrypted at rest, in a column the browser's database role can't read.
 4.  **Knowledge data**: All knowledge tables have owner-only read RLS; writes happen server-side after an ownership check, or in the worker. Queue and retrieval RPCs are executable by the service role only. Sync webhook tokens are stored as SHA-256 hashes.
 5.  **Prompt injection**: Knowledge content and visitor messages are passed to the model as delimited data, the model has no tools, and its only possible actions are replying or escalating to a human.
 

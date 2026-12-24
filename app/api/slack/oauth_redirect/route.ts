@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ensureBotInChannel, exchangeSlackCode } from "@/lib/api/slackApi";
 import { encrypt } from "@/lib/encryption";
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: site } = await supabase
     .from("sites")
-    .select("id, slack_workspace_id, slack_channel_id")
+    .select("id, user_id, slack_connection_id, slack_channel_id")
     .eq("id", siteId)
     .single();
 
@@ -94,16 +95,39 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/sites/${siteId}?tab=slack&slack=error`);
   }
 
+  // One row per user and workspace: reconnecting refreshes the token for every site that uses it.
+  // Only the service role can write tokens; user_id comes from the site RLS just let us read.
+  const { data: connection, error: connectionError } = await createAdminClient()
+    .from("slack_connections")
+    .upsert(
+      {
+        user_id: site.user_id,
+        workspace_id: oauth.team.id,
+        workspace_name: oauth.team.name,
+        bot_token: encryptedToken,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,workspace_id" }
+    )
+    .select("id")
+    .single();
+
+  if (connectionError || !connection) {
+    logger.error("slack.oauth.callback.connection_failed", connectionError, {
+      siteId,
+      errorCode: connectionError?.code,
+    });
+    return NextResponse.redirect(`${origin}/sites/${siteId}?tab=slack&slack=error`);
+  }
+
   // Reinstalling into the same workspace keeps the chosen channel. A new workspace (or a first
   // install) clears it so the dashboard asks the admin to pick one.
-  const keepChannel = site.slack_workspace_id === oauth.team.id && Boolean(site.slack_channel_id);
+  const keepChannel = site.slack_connection_id === connection.id && Boolean(site.slack_channel_id);
 
   const { error: dbError } = await supabase
     .from("sites")
     .update({
-      slack_workspace_id: oauth.team.id,
-      slack_workspace_name: oauth.team.name,
-      slack_bot_token: encryptedToken,
+      slack_connection_id: connection.id,
       ...(keepChannel ? {} : { slack_channel_id: null, slack_channel_name: null }),
     })
     .eq("id", siteId);

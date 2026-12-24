@@ -13,10 +13,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 export const WIDGET_SESSION_HEADER = "x-crolyo-session";
 
 export const WIDGET_SITE_COLUMNS =
-  "id, name, primary_color, welcome_message, allowed_domains, slack_bot_token, slack_channel_id, ai_agent_enabled, ai_agent_instructions";
+  "id, name, primary_color, welcome_message, allowed_domains, slack_connection:slack_connections!sites_slack_connection_fkey(id, bot_token), slack_channel_id, ai_agent_enabled, ai_agent_instructions";
 
 export const WIDGET_CONVERSATION_COLUMNS =
-  "id, site_id, slack_thread_ts, mode, escalation_reason, escalation_summary";
+  "id, site_id, slack_connection:slack_connections!conversations_slack_connection_fkey(id, bot_token), slack_channel_id, slack_thread_ts, mode, escalation_reason, escalation_summary";
 
 export const WIDGET_MESSAGE_COLUMNS = "id, sender_type, content, created_at";
 
@@ -157,7 +157,7 @@ export async function requireWidgetSite(request: Request, siteId: string): Promi
     throw new WidgetRequestError(404, "Site not found.");
   }
 
-  const site = data as WidgetSite;
+  const site = data as unknown as WidgetSite;
   return { site, origin: assertAllowedOrigin(origin, site) };
 }
 

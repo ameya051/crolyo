@@ -1,6 +1,5 @@
 import { postSlackMessage } from "@/lib/api/slackApi";
-import { decrypt } from "@/lib/encryption";
-import { claimSlackThread, ensureSlackThread } from "@/lib/escalation";
+import { claimSlackThread, conversationThread, ensureSlackThread } from "@/lib/escalation";
 import { logger } from "@/lib/logger";
 import { broadcastConversationMessage } from "@/lib/realtime";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -42,10 +41,9 @@ export async function GET(request: Request) {
 
 /** Human mode: relay the visitor's message into the conversation's Slack thread. */
 async function relayToSlack(conversation: WidgetConversation, site: WidgetSite, content: string): Promise<string> {
-  const token = decrypt(site.slack_bot_token!);
-  const channel = site.slack_channel_id!;
+  let thread = conversationThread(conversation);
 
-  if (!conversation.slack_thread_ts) {
+  if (!thread) {
     const admin = createAdminClient();
     const { count, error } = await admin
       .from("messages")
@@ -55,29 +53,26 @@ async function relayToSlack(conversation: WidgetConversation, site: WidgetSite, 
 
     if ((count ?? 0) === 0) {
       // First message of a human-mode chat: it becomes the thread root.
-      const { threadTs, created } = await claimSlackThread(
+      const claim = await claimSlackThread(
         conversation.id,
         site,
         `New visitor chat from ${site.name}\n\n${content}`
       );
-      if (created) return threadTs;
-      const reply = await postSlackMessage(token, { channel, text: content, threadTs });
-      return reply.ts!;
+      if (claim.created) return claim.thread.threadTs;
+      thread = claim.thread;
+    } else {
+      // Earlier messages exist (an AI conversation that was handed off, a handoff
+      // whose Slack post failed, or a thread whose workspace was removed): open
+      // the thread with the transcript.
+      thread = await ensureSlackThread(conversation, site);
     }
-
-    // Earlier messages exist (an AI conversation that was handed off, or a
-    // handoff whose Slack post failed): open the thread with the transcript.
-    await ensureSlackThread(conversation, site);
-    const { data: refreshed, error: refreshError } = await admin
-      .from("conversations")
-      .select("slack_thread_ts")
-      .eq("id", conversation.id)
-      .single();
-    if (refreshError || !refreshed?.slack_thread_ts) throw refreshError ?? new Error("Thread was not created");
-    conversation = { ...conversation, slack_thread_ts: refreshed.slack_thread_ts as string };
   }
 
-  const reply = await postSlackMessage(token, { channel, text: content, threadTs: conversation.slack_thread_ts! });
+  const reply = await postSlackMessage(thread.token, {
+    channel: thread.channel,
+    text: content,
+    threadTs: thread.threadTs,
+  });
   return reply.ts!;
 }
 
@@ -91,7 +86,8 @@ export async function POST(request: Request) {
       throw new WidgetRequestError(400, `Messages must be between 1 and ${MAX_MESSAGE_LENGTH} characters.`);
     }
 
-    if (!site.slack_bot_token || !site.slack_channel_id) {
+    // An open thread keeps working while the owner picks a channel in a new workspace.
+    if (!site.slack_connection || !(site.slack_channel_id || conversationThread(conversation))) {
       throw new WidgetRequestError(409, "Slack is not connected for this site.");
     }
 

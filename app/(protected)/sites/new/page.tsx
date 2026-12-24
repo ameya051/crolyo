@@ -2,20 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, CheckIcon, PlugIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeftIcon, CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { useSites } from "@/components/dashboard/sites-provider";
 import { EmbedSnippet } from "@/components/dashboard/embed-snippet";
 import { Reveal } from "@/components/dashboard/reveal";
+import { SlackConnectOptions } from "@/components/dashboard/slack-connect-options";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MAX_SITES_PER_USER } from "@/lib/validations/site";
 import posthog from "posthog-js";
 
 export default function NewSitePage() {
-  const { createSite } = useSites();
+  const { sites, createSite } = useSites();
+  const router = useRouter();
   const [name, setName] = useState("");
   const [domain, setDomain] = useState("");
   const [color, setColor] = useState("#f97316");
@@ -88,15 +92,10 @@ export default function NewSitePage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button
-              className="h-9 gap-2 px-4"
-              nativeButton={false}
-              onClick={() => posthog.capture("slack_connect_started", { site_id: created.id })}
-              render={<a href={`/api/slack/install?site_id=${created.id}`} />}
-            >
-              <PlugIcon className="size-4" />
-              Connect Slack
-            </Button>
+            <SlackConnectOptions
+              siteId={created.id}
+              onLinked={() => router.push(`/sites/${created.id}?tab=slack`)}
+            />
           </CardContent>
         </Card>
 
@@ -114,6 +113,23 @@ export default function NewSitePage() {
           </Button>
         </div>
       </Reveal>
+    );
+  }
+
+  if (sites.length >= MAX_SITES_PER_USER) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <h1 className="font-display text-3xl font-medium text-foreground">
+          You&apos;ve reached the {MAX_SITES_PER_USER}-site limit
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Delete a site you no longer use from its Settings tab to add another.
+        </p>
+        <Link href="/overview" className={buttonVariants({ variant: "outline", className: "h-9 gap-1.5 px-3" })}>
+          <ArrowLeftIcon className="size-4" />
+          Back to overview
+        </Link>
+      </div>
     );
   }
 

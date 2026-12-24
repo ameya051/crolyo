@@ -104,7 +104,7 @@ export const testSite: WidgetSite = {
   primary_color: "#000000",
   welcome_message: "Hi",
   allowed_domains: [],
-  slack_bot_token: "token",
+  slack_connection: { id: "connection-1", bot_token: "token" },
   slack_channel_id: "C1",
   ai_agent_enabled: true,
   ai_agent_instructions: "",

@@ -78,11 +78,28 @@ async function loadHistory(conversationId: string): Promise<TranscriptMessage[]>
   return (data ?? []) as TranscriptMessage[];
 }
 
-function slackCredentials(site: WidgetSite): { token: string; channel: string } {
-  if (!site.slack_bot_token || !site.slack_channel_id) {
+type SlackTarget = { connectionId: string; token: string; channel: string };
+
+/** A conversation's thread and what's needed to post in it. */
+export type SlackThread = SlackTarget & { threadTs: string };
+
+/** The conversation's thread, or null if it has none (or its workspace was removed). */
+export function conversationThread(conversation: WidgetConversation): SlackThread | null {
+  const { slack_connection: connection, slack_channel_id: channel, slack_thread_ts: threadTs } = conversation;
+  if (!connection || !channel || !threadTs) return null;
+  return { connectionId: connection.id, token: decrypt(connection.bot_token), channel, threadTs };
+}
+
+/** Where the site's new threads go. */
+function siteTarget(site: WidgetSite): SlackTarget {
+  if (!site.slack_connection || !site.slack_channel_id) {
     throw new Error("Slack is not connected for this site");
   }
-  return { token: decrypt(site.slack_bot_token), channel: site.slack_channel_id };
+  return {
+    connectionId: site.slack_connection.id,
+    token: decrypt(site.slack_connection.bot_token),
+    channel: site.slack_channel_id,
+  };
 }
 
 /**
@@ -94,44 +111,75 @@ export async function claimSlackThread(
   conversationId: string,
   site: WidgetSite,
   rootText: string
-): Promise<{ threadTs: string; created: boolean }> {
-  const { token, channel } = slackCredentials(site);
-  const root = await postSlackMessage(token, { channel, text: rootText });
+): Promise<{ thread: SlackThread; created: boolean }> {
+  const target = siteTarget(site);
+  const root = await postSlackMessage(target.token, { channel: target.channel, text: rootText });
   const rootTs = root.ts!;
 
   const admin = createAdminClient();
   const { data: claimed, error } = await admin
     .from("conversations")
-    .update({ slack_thread_ts: rootTs, updated_at: new Date().toISOString() })
+    .update({
+      slack_connection_id: target.connectionId,
+      slack_channel_id: target.channel,
+      slack_thread_ts: rootTs,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", conversationId)
-    .is("slack_thread_ts", null)
-    .select("slack_thread_ts")
+    .is("slack_connection_id", null)
+    .select("id")
     .maybeSingle();
   if (error) throw error;
-  if (claimed) return { threadTs: rootTs, created: true };
+  if (claimed) return { thread: { ...target, threadTs: rootTs }, created: true };
 
   const { data: current, error: currentError } = await admin
     .from("conversations")
-    .select("slack_thread_ts")
+    .select(WIDGET_CONVERSATION_COLUMNS)
     .eq("id", conversationId)
     .single();
-  if (currentError || !current?.slack_thread_ts) {
+  const thread = current ? conversationThread(current as unknown as WidgetConversation) : null;
+  if (currentError || !thread) {
     throw currentError ?? new Error("Conversation thread could not be resolved");
   }
   logger.warn("escalation.thread.race_lost", { conversationId });
-  await deleteSlackMessage(token, { channel, ts: rootTs });
-  return { threadTs: current.slack_thread_ts as string, created: false };
+  await deleteSlackMessage(target.token, { channel: target.channel, ts: rootTs });
+  return { thread, created: false };
 }
 
 /**
  * Makes sure a conversation with earlier messages has a Slack thread, posting
  * the transcript so far (and the escalation reason/summary) as its root.
  */
-export async function ensureSlackThread(conversation: WidgetConversation, site: WidgetSite): Promise<string> {
-  if (conversation.slack_thread_ts) return conversation.slack_thread_ts;
+export async function ensureSlackThread(conversation: WidgetConversation, site: WidgetSite): Promise<SlackThread> {
+  const existing = conversationThread(conversation);
+  if (existing) return existing;
   const history = await loadHistory(conversation.id);
-  const { threadTs } = await claimSlackThread(conversation.id, site, buildThreadRootText(site, conversation, history));
-  return threadTs;
+  const { thread } = await claimSlackThread(conversation.id, site, buildThreadRootText(site, conversation, history));
+  return thread;
+}
+
+/**
+ * The conversation a Slack reply belongs to. Matches on the thread itself, not
+ * the site's current settings, so sites can share a channel and threads outlive
+ * a channel change. Null if the site has since been disconnected from Slack.
+ */
+export async function findConversationByThread(
+  workspaceId: string,
+  channel: string,
+  threadTs: string
+): Promise<{ id: string } | null> {
+  const { data, error } = await createAdminClient()
+    .from("conversations")
+    .select(
+      "id, connection:slack_connections!conversations_slack_connection_fkey!inner(workspace_id), site:sites!inner(slack_connection_id)"
+    )
+    .eq("slack_thread_ts", threadTs)
+    .eq("slack_channel_id", channel)
+    .eq("connection.workspace_id", workspaceId)
+    .not("site.slack_connection_id", "is", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { id: data.id as string } : null;
 }
 
 async function insertAiMessage(
@@ -194,7 +242,7 @@ export async function escalateConversation(input: EscalateInput): Promise<Escala
 
   logger.info("escalation.started", { conversationId: input.conversationId, reason: input.reason });
   try {
-    await ensureSlackThread(conversation as WidgetConversation, input.site);
+    await ensureSlackThread(conversation as unknown as WidgetConversation, input.site);
   } catch (slackError) {
     // Mode stays 'human' without a thread: the next visitor message retries
     // ensureSlackThread, so the transcript still reaches the team.

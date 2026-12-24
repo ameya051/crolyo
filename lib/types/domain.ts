@@ -4,6 +4,12 @@ export type { ConversationStatus }
 
 export type SlackConnectionStatus = "connected" | "disconnected"
 
+/** A Slack workspace the user has connected; any of their sites can use it. */
+export interface SlackWorkspace {
+  id: string
+  name: string
+}
+
 export interface Site {
   id: string
   name: string
@@ -12,7 +18,9 @@ export interface Site {
   welcomeMessage: string
   allowedDomains: string[]
   slackStatus: SlackConnectionStatus
+  slackConnectionId: string | null
   slackWorkspaceName: string | null
+  slackChannelId: string | null
   slackChannelName: string | null
   aiAgentEnabled: boolean
   aiAgentInstructions: string

@@ -27,6 +27,7 @@ export function formatPrice(plan: Plan): string {
 }
 
 export const FEATURES = [
+  "Up to 10 sites, sharing one Slack workspace or using several",
   "Unlimited conversations, replied to from Slack",
   "Real-time messages in your Slack channel",
   "Reply from Slack desktop or mobile",

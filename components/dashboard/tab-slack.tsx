@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { HashIcon, LockIcon, MessageSquareIcon, PlugIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+import { HashIcon, LockIcon, MessageSquareIcon, RefreshCwIcon, UnplugIcon } from "lucide-react";
 
 import type { Site } from "@/lib/types";
+import { SlackConnectOptions } from "@/components/dashboard/slack-connect-options";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { useSites } from "@/components/dashboard/sites-provider";
 import { Button } from "@/components/ui/button";
@@ -13,16 +15,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import posthog from "posthog-js";
 
 export function TabSlack({ site }: { site: Site }) {
-  const { refresh } = useSites();
+  const { refresh, unlinkSlack } = useSites();
   const searchParams = useSearchParams();
   const slackStatus = searchParams.get("slack");
 
   const workspaceConnected = !!site.slackWorkspaceName;
   const channelConnected = !!site.slackChannelName;
-  const installHref = `/api/slack/install?site_id=${site.id}`;
 
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isChangingChannel, setIsChangingChannel] = useState(false);
+  const [isChangingWorkspace, setIsChangingWorkspace] = useState(false);
 
   useEffect(() => {
     if (slackStatus === "choose_channel") {
@@ -46,21 +48,18 @@ export function TabSlack({ site }: { site: Site }) {
   }, [slackStatus]);
 
   const handleDisconnect = async () => {
-    if (!confirm("Uninstall Crolyo from your Slack workspace? Visitor messages will stop flowing, and you'll need to reinstall the app to reconnect."))
+    if (!confirm(`Disconnect ${site.name} from Slack? Its visitor messages will stop reaching your team, including in open chats. Your other sites aren't affected.`))
       return;
     setIsDisconnecting(true);
     try {
-      const res = await fetch(`/api/slack/disconnect?site_id=${site.id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.error) {
-        toast.error(data.error);
+      const result = await unlinkSlack(site.id);
+      if (result.error) {
+        toast.error(result.error);
         return;
       }
       posthog.capture("slack_disconnected", { site_id: site.id });
-      toast.success("Slack workspace disconnected");
-      await refresh();
-    } catch {
-      toast.error("Could not disconnect Slack. Please try again.");
+      setIsChangingChannel(false);
+      toast.success(`${site.name} disconnected from Slack`);
     } finally {
       setIsDisconnecting(false);
     }
@@ -94,10 +93,31 @@ export function TabSlack({ site }: { site: Site }) {
           </div>
         </CardHeader>
 
-        {workspaceConnected && (!channelConnected || isChangingChannel) ? (
+        {workspaceConnected && isChangingWorkspace ? (
+          <CardContent>
+            <div className="flex flex-col items-start gap-4">
+              <p className="text-sm text-muted-foreground">
+                New chats will go to the workspace you choose. Open chats stay in {site.slackWorkspaceName}.
+              </p>
+              <SlackConnectOptions
+                siteId={site.id}
+                currentWorkspaceId={site.slackConnectionId}
+                onLinked={() => {
+                  setIsChangingWorkspace(false);
+                  setIsChangingChannel(false);
+                }}
+              />
+              <Button variant="outline" className="h-9 px-4" onClick={() => setIsChangingWorkspace(false)}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        ) : workspaceConnected && (!channelConnected || isChangingChannel) ? (
           <CardContent>
             <ChannelPicker
-              siteId={site.id}
+              // Another workspace has other channels, so start over.
+              key={site.slackConnectionId}
+              site={site}
               onCancel={channelConnected ? () => setIsChangingChannel(false) : undefined}
               onSaved={async () => {
                 setIsChangingChannel(false);
@@ -121,27 +141,6 @@ export function TabSlack({ site }: { site: Site }) {
                 <dd className="mt-1 text-sm text-foreground">#{site.slackChannelName}</dd>
               </div>
             </dl>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button variant="outline" className="h-9 gap-2 px-4" onClick={() => setIsChangingChannel(true)}>
-                <HashIcon className="size-4" />
-                Change channel
-              </Button>
-              <Button
-                variant="destructive"
-                className="h-9 gap-2 px-4"
-                disabled={isDisconnecting}
-                onClick={handleDisconnect}
-              >
-                {isDisconnecting ? (
-                  "Uninstalling…"
-                ) : (
-                  <>
-                    <TriangleAlertIcon className="size-4" />
-                    Uninstall app
-                  </>
-                )}
-              </Button>
-            </div>
           </CardContent>
         ) : (
           <CardContent>
@@ -149,16 +148,41 @@ export function TabSlack({ site }: { site: Site }) {
               <p className="text-sm text-muted-foreground">
                 Add Crolyo to Slack, then pick the channel it should post to. Every visitor message will appear there, and your team replies right inside Slack.
               </p>
+              <SlackConnectOptions siteId={site.id} />
+            </div>
+          </CardContent>
+        )}
+
+        {workspaceConnected && !isChangingWorkspace && (
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {channelConnected && !isChangingChannel && (
+                <Button variant="outline" className="h-9 gap-2 px-4" onClick={() => setIsChangingChannel(true)}>
+                  <HashIcon className="size-4" />
+                  Change channel
+                </Button>
+              )}
+              <Button variant="outline" className="h-9 gap-2 px-4" onClick={() => setIsChangingWorkspace(true)}>
+                <MessageSquareIcon className="size-4" />
+                Change workspace
+              </Button>
               <Button
+                variant="destructive"
                 className="h-9 gap-2 px-4"
-                nativeButton={false}
-                onClick={() => posthog.capture("slack_connect_started", { site_id: site.id })}
-                render={<a href={installHref} />}
+                disabled={isDisconnecting}
+                onClick={handleDisconnect}
               >
-                <PlugIcon className="size-4" />
-                Connect Slack
+                <UnplugIcon className="size-4" />
+                {isDisconnecting ? "Disconnecting…" : "Disconnect this site"}
               </Button>
             </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              To remove the workspace from every site, go to{" "}
+              <Link href="/settings" className="underline underline-offset-4 hover:text-foreground">
+                Settings
+              </Link>
+              .
+            </p>
           </CardContent>
         )}
       </Card>
@@ -181,14 +205,16 @@ async function fetchChannels(siteId: string): Promise<ChannelsResult> {
 }
 
 function ChannelPicker({
-  siteId,
+  site,
   onSaved,
   onCancel,
 }: {
-  siteId: string;
+  site: Site;
   onSaved: () => Promise<void>;
   onCancel?: () => void;
 }) {
+  const siteId = site.id;
+  const { sites } = useSites();
   const [channels, setChannels] = useState<ChannelOption[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
@@ -249,6 +275,14 @@ function ChannelPicker({
     }
   };
 
+  const sharedWith = sites.filter(
+    (other) =>
+      selected &&
+      other.id !== siteId &&
+      other.slackConnectionId === site.slackConnectionId &&
+      other.slackChannelId === selected
+  );
+
   return (
     <div className="flex flex-col items-start gap-3">
       <label htmlFor="slack-channel" className="text-sm font-medium text-foreground">
@@ -260,6 +294,14 @@ function ChannelPicker({
           <Button variant="outline" className="h-8 gap-2 px-3" onClick={load}>
             <RefreshCwIcon className="size-3.5" />
             Retry
+          </Button>
+          <Button
+            variant="outline"
+            className="h-8 px-3"
+            nativeButton={false}
+            render={<a href={`/api/slack/install?site_id=${siteId}`} />}
+          >
+            Reconnect Slack
           </Button>
         </div>
       ) : (
@@ -290,6 +332,11 @@ function ChannelPicker({
             <RefreshCwIcon className="size-4" />
           </Button>
         </div>
+      )}
+      {sharedWith.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Also used by {sharedWith.map((other) => other.name).join(", ")}. Each chat says which site it came from.
+        </p>
       )}
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <LockIcon className="size-3.5" />

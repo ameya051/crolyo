@@ -1,24 +1,38 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { decrypt } from "@/lib/encryption";
 import { ensureBotInChannel, listConversations } from "@/lib/api/slackApi";
 import { requireUser } from "@/lib/auth/route-guard";
 import { logger } from "@/lib/logger";
 
-/** Loads the site (RLS limits it to the signed-in owner) and decrypts its bot token. */
+/**
+ * Loads the site (RLS limits it to the signed-in owner) and decrypts its workspace's bot token,
+ * which only the service role can read.
+ */
 async function loadSiteToken(siteId: string) {
   const supabase = await createClient();
   const { data: site, error } = await supabase
     .from("sites")
-    .select("id, slack_bot_token")
+    .select("id, slack_connection_id")
     .eq("id", siteId)
     .single();
 
   if (error || !site) return { supabase, error: "Site not found.", status: 404 } as const;
-  if (!site.slack_bot_token) return { supabase, error: "Slack is not connected for this site.", status: 409 } as const;
+  if (!site.slack_connection_id) return { supabase, error: "Slack is not connected for this site.", status: 409 } as const;
+
+  const { data: connection, error: connectionError } = await createAdminClient()
+    .from("slack_connections")
+    .select("bot_token")
+    .eq("id", site.slack_connection_id)
+    .single();
+  if (connectionError || !connection) {
+    logger.error("slack.channels.connection_load_failed", connectionError, { siteId });
+    return { supabase, error: "Could not load your Slack connection. Please try again.", status: 500 } as const;
+  }
 
   try {
-    return { supabase, token: decrypt(site.slack_bot_token as string) } as const;
+    return { supabase, token: decrypt(connection.bot_token as string) } as const;
   } catch {
     logger.warn("slack.channels.token_decrypt_failed", { siteId });
     return { supabase, error: "Reconnect Slack and try again.", status: 409 } as const;
