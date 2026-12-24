@@ -7,6 +7,7 @@ import { HandedOffError, SearchLimitError, TurnTimeoutError } from "@/lib/agent/
 import { activeFault, InjectedCrash } from "@/lib/agent/faults";
 import { agentGraph, DEFAULT_LIMITS, RECURSION_LIMIT, type TurnContext, type TurnLimits } from "@/lib/agent/graph";
 import { detectHumanRequest } from "@/lib/agent/guards";
+import { StatusReporter } from "@/lib/agent/status";
 import { ReplyStreamer } from "@/lib/agent/stream";
 import { TraceCallbackHandler } from "@/lib/agent/tracing";
 import { logger } from "@/lib/logger";
@@ -101,6 +102,9 @@ export async function runTurn(input: {
     send: (event, payload) => deps.broadcast(conversationId, event, payload),
     flushMs: limits.flushMs,
   });
+  const statusReporter = new StatusReporter(streamer.streamId, (payload) =>
+    deps.broadcast(conversationId, "status", payload)
+  );
   const turn: TurnContext = {
     deps,
     site,
@@ -110,6 +114,7 @@ export async function runTurn(input: {
     runId,
     embedding,
     streamer,
+    status: statusReporter,
     signal: controller.signal,
     limits,
     trace,
@@ -174,6 +179,7 @@ export async function runTurn(input: {
       metadata.cause = cause;
       logger.error("agent.turn.failed", error, { conversationId, runId, cause });
 
+      statusReporter.handoff();
       await streamer.abort();
       try {
         const result = await deps.escalate({
@@ -193,6 +199,7 @@ export async function runTurn(input: {
   } finally {
     clearFirstText();
     clearTotal();
+    statusReporter.close();
     await streamer.finish();
   }
 

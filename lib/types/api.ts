@@ -1,4 +1,4 @@
-import type { Site } from "./domain"
+import type { Site, SlackWorkspace } from "./domain"
 import type {
   CreateSiteValues,
   DeleteSiteValues,
@@ -9,9 +9,9 @@ export type SitePublicRow = {
   id: string
   user_id: string
   name: string
-  slack_workspace_id: string | null
+  slack_connection_id: string | null
   slack_channel_id: string | null
-  slack_workspace_name: string | null
+  slack_connection: { workspace_name: string } | null
   slack_channel_name: string | null
   primary_color: string
   welcome_message: string
@@ -29,6 +29,10 @@ export type DeleteSiteRequest = DeleteSiteValues
 export type SitesResponse =
   | { sites: Site[]; error?: never }
   | { sites: []; error: string }
+
+export type SlackWorkspacesResponse =
+  | { workspaces: SlackWorkspace[]; error?: never }
+  | { workspaces: []; error: string }
 
 export type SiteResponse =
   | { site: Site | null; error?: never }

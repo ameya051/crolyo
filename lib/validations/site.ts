@@ -2,6 +2,9 @@ import { z } from "zod";
 
 const DOMAIN_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9-]*(\.[a-zA-Z0-9][a-zA-Z0-9-]*)+$/;
 
+/** Mirrors the limit enforced by the enforce_site_limit() trigger in the database. */
+export const MAX_SITES_PER_USER = 10;
+
 export function normalizeDomain(value: string): string {
   return value
     .trim()

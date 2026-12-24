@@ -5,6 +5,7 @@ export type {
   OverviewStats,
   Site,
   SlackConnectionStatus,
+  SlackWorkspace,
 } from "./domain"
 
 export type {
@@ -14,11 +15,15 @@ export type {
   SiteMutationResponse,
   SitePublicRow,
   SiteResponse,
+  SlackWorkspacesResponse,
   SitesResponse,
   UpdateSiteRequest,
 } from "./api"
 
 export type {
+  AgentStatusPayload,
+  AgentStatusStep,
+  SlackConnectionRef,
   WidgetConversation,
   WidgetMessage,
   WidgetSite,

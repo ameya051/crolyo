@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 
+import { findConversationByThread } from "@/lib/escalation";
 import { logger } from "@/lib/logger";
 import { broadcastConversationMessage } from "@/lib/realtime";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -81,22 +82,7 @@ export async function POST(request: Request) {
 
   try {
     const admin = createAdminClient();
-    const { data: site, error: siteError } = await admin
-      .from("sites")
-      .select("id")
-      .eq("slack_workspace_id", payload.team_id)
-      .eq("slack_channel_id", event.channel)
-      .maybeSingle();
-    if (siteError) throw siteError;
-    if (!site) return Response.json({ ok: true });
-
-    const { data: conversation, error: conversationError } = await admin
-      .from("conversations")
-      .select("id")
-      .eq("site_id", site.id)
-      .eq("slack_thread_ts", event.thread_ts)
-      .maybeSingle();
-    if (conversationError) throw conversationError;
+    const conversation = await findConversationByThread(payload.team_id, event.channel, event.thread_ts);
     if (!conversation) return Response.json({ ok: true });
 
     const { data: message, error: messageError } = await admin

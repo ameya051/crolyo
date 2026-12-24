@@ -58,14 +58,36 @@ export default function SlackPage() {
         </p>
       </DocSection>
 
+      <DocSection id="multiple-sites" title="Using Slack with several sites">
+        <p>
+          You only connect a workspace once. When you set up another site, choose <strong>Use</strong> next to the
+          workspace&apos;s name and pick a channel, or connect a different workspace.
+        </p>
+        <p>
+          We suggest one channel per site, but sites can share a channel. Every thread starts with the name of the
+          site the chat came from, and replies only go to that visitor.
+        </p>
+      </DocSection>
+
       <DocSection id="change-or-disconnect" title="Change the channel or disconnect">
         <ul>
           <li>
             To send chats somewhere else, click <strong>Change channel</strong> on the Slack tab.
           </li>
           <li>
-            To disconnect, click <strong>Uninstall app</strong>. This removes Crolyo from your Slack workspace, and
-            visitor messages stop reaching Slack until you connect again.
+            To use a different workspace, click <strong>Change workspace</strong>, then pick a channel in it.
+          </li>
+          <li>
+            Chats that are already open stay in the thread they started in. Only new chats go to the new channel.
+          </li>
+          <li>
+            To disconnect one site, click <strong>Disconnect this site</strong>. Its visitor messages stop reaching
+            Slack, and your other sites carry on as before.
+          </li>
+          <li>
+            To remove a workspace from all your sites, go to <strong>Settings</strong> and click{" "}
+            <strong>Remove workspace</strong>. This also uninstalls Crolyo from Slack, unless another Crolyo account
+            uses the same workspace.
           </li>
         </ul>
       </DocSection>

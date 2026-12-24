@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { ensureBotInChannel, exchangeSlackCode } from "@/lib/api/slackApi";
+import { ensureBotInChannel, exchangeSlackCode, isSlackTokenDead } from "@/lib/api/slackApi";
 import { encrypt } from "@/lib/encryption";
 import { requireUser } from "@/lib/auth/route-guard";
 import { logger } from "@/lib/logger";
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: site } = await supabase
     .from("sites")
-    .select("id, slack_workspace_id, slack_channel_id")
+    .select("id, user_id, slack_connection_id, slack_channel_id")
     .eq("id", siteId)
     .single();
 
@@ -94,16 +95,57 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/sites/${siteId}?tab=slack&slack=error`);
   }
 
+  // One row per user and workspace: reconnecting refreshes the token for every site that uses it.
+  // Only the service role can write tokens; user_id comes from the site RLS just let us read.
+  // Fails with slack_workspace_removing while the app is being uninstalled from the workspace.
+  const admin = createAdminClient();
+  const { data: connection, error: connectionError } = await admin
+    .from("slack_connections")
+    .upsert(
+      {
+        user_id: site.user_id,
+        workspace_id: oauth.team.id,
+        workspace_name: oauth.team.name,
+        bot_token: encryptedToken,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,workspace_id" }
+    )
+    .select("id")
+    .single();
+
+  if (connectionError || !connection) {
+    logger.error("slack.oauth.callback.connection_failed", connectionError, {
+      siteId,
+      errorCode: connectionError?.code,
+    });
+    return NextResponse.redirect(`${origin}/sites/${siteId}?tab=slack&slack=error`);
+  }
+
+  // An uninstall that finished between the code exchange and the write above killed this token.
+  // From here on the saved row stops other accounts from uninstalling the app.
+  if (await isSlackTokenDead(oauth.access_token)) {
+    logger.warn("slack.oauth.callback.token_revoked", { siteId, workspaceId: oauth.team.id });
+    // Match the token too, so a newer reconnect isn't deleted.
+    const { error: cleanupError } = await admin
+      .from("slack_connections")
+      .delete()
+      .eq("id", connection.id)
+      .eq("bot_token", encryptedToken);
+    if (cleanupError) {
+      logger.error("slack.oauth.callback.cleanup_failed", cleanupError, { siteId, errorCode: cleanupError.code });
+    }
+    return NextResponse.redirect(`${origin}/sites/${siteId}?tab=slack&slack=error`);
+  }
+
   // Reinstalling into the same workspace keeps the chosen channel. A new workspace (or a first
   // install) clears it so the dashboard asks the admin to pick one.
-  const keepChannel = site.slack_workspace_id === oauth.team.id && Boolean(site.slack_channel_id);
+  const keepChannel = site.slack_connection_id === connection.id && Boolean(site.slack_channel_id);
 
   const { error: dbError } = await supabase
     .from("sites")
     .update({
-      slack_workspace_id: oauth.team.id,
-      slack_workspace_name: oauth.team.name,
-      slack_bot_token: encryptedToken,
+      slack_connection_id: connection.id,
       ...(keepChannel ? {} : { slack_channel_id: null, slack_channel_name: null }),
     })
     .eq("id", siteId);

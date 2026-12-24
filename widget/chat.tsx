@@ -4,7 +4,18 @@ import { RealtimeClient } from "@supabase/realtime-js";
 import { Fragment, render } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { readableTextOn } from "./contrast";
-import { applyDelta, clearDraft, type DeltaPayload, type Draft } from "./stream-state";
+import type { AgentStatusPayload } from "../lib/types/widget";
+import {
+  type ActivityState,
+  applyDelta,
+  applyStatus,
+  clearDraft,
+  type DeltaPayload,
+  type Draft,
+  endActivity,
+  NO_ACTIVITY,
+  stepLabel,
+} from "./stream-state";
 
 type WidgetConfig = {
   siteId: string;
@@ -139,10 +150,13 @@ const styles = `
   .agent .bubble { background:#f4f4f5; border-bottom-left-radius:6px; color:#18181b; }
   .visitor .bubble { background:var(--crolyo-color); border-bottom-right-radius:6px; color:var(--crolyo-on-color); }
   .error { color:#dc2626; font-size:12px; margin:0 16px 8px; }
-  .typing { align-items:center; display:flex; gap:4px; height:38px; }
-  .typing span { animation:crolyo-blink 1.2s infinite ease-in-out; background:#a1a1aa; border-radius:999px; height:6px; width:6px; }
-  .typing span:nth-child(2) { animation-delay:.15s; } .typing span:nth-child(3) { animation-delay:.3s; }
-  .typing .progress { color:#71717a; font-size:13px; font-style:normal; margin-left:6px; }
+  .dots { align-items:center; display:flex; gap:4px; height:20px; }
+  .dots span { animation:crolyo-blink 1.2s infinite ease-in-out; background:#a1a1aa; border-radius:999px; height:6px; width:6px; }
+  .dots span:nth-child(2) { animation-delay:.15s; } .dots span:nth-child(3) { animation-delay:.3s; }
+  .typing { max-width:100%; }
+  .steps { list-style:none; margin:0 0 4px; padding:0; }
+  .steps li { color:#71717a; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .steps li.active { color:#18181b; }
   form { padding:0 12px; }
   .composer { align-items:flex-end; background:#fff; border:1px solid #e4e4e7; border-radius:14px; display:flex; gap:8px; padding:6px 6px 6px 14px; transition:border-color .15s,box-shadow .15s; }
   .composer:focus-within { border-color:color-mix(in srgb,var(--crolyo-color) 60%,#e4e4e7); box-shadow:0 0 0 3px color-mix(in srgb,var(--crolyo-color) 14%,transparent); }
@@ -156,7 +170,7 @@ const styles = `
   .footer a:hover { color:#18181b; }
   @keyframes crolyo-blink { 0%,80%,100% { opacity:.3; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }
   @keyframes crolyo-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-  @media (prefers-reduced-motion: reduce) { .chat, .typing span { animation:none; } }
+  @media (prefers-reduced-motion: reduce) { .chat, .dots span { animation:none; } }
 `;
 
 function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
@@ -167,8 +181,10 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [typing, setTyping] = useState(false);
-  // Progress text from the agent ("Checking our help docs…"), shown in the typing bubble.
-  const [progress, setProgress] = useState<string | null>(null);
+  // The agent's steps (searches, handoff), shown in the typing bubble. The ref
+  // lets event handlers tell at once whether an event was stale.
+  const [activity, setActivity] = useState<ActivityState>(NO_ACTIVITY);
+  const activityRef = useRef(NO_ACTIVITY);
   // The AI reply while it streams, until the saved message replaces it.
   const [draft, setDraft] = useState<Draft | null>(null);
   const typingTimerRef = useRef<number | null>(null);
@@ -187,12 +203,17 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
   // True when this mount created the conversation: it has no history to load.
   const freshSessionRef = useRef(false);
 
+  const updateActivity = useCallback((next: ActivityState) => {
+    activityRef.current = next;
+    setActivity(next);
+  }, []);
+
   const stopTyping = useCallback(() => {
     if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
     typingTimerRef.current = null;
     setTyping(false);
-    setProgress(null);
-  }, []);
+    updateActivity({ ...activityRef.current, current: null });
+  }, [updateActivity]);
 
   // Shows a neutral "typing" bubble until a reply arrives. While this tab has
   // a /reply in flight, that request decides when typing ends. Otherwise
@@ -270,7 +291,10 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       .on("broadcast", { event: "message" }, (payload) => {
         if (!active) return;
         const incoming = payload.payload as WidgetMessage;
-        if (incoming.senderType !== "visitor") stopTyping();
+        if (incoming.senderType !== "visitor") {
+          updateActivity(endActivity(activityRef.current, incoming.id));
+          stopTyping();
+        }
         setDraft((current) => clearDraft(current, incoming.id));
         setMessages((current) => appendMessage(current, incoming));
       })
@@ -291,8 +315,10 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       .on("broadcast", { event: "status" }, (payload) => {
         if (!active) return;
         signsOfLife();
-        const text = (payload.payload as { text?: unknown }).text;
-        if (typeof text === "string") setProgress(text);
+        const next = applyStatus(activityRef.current, payload.payload as AgentStatusPayload);
+        // A late event must not bring the typing bubble back after the reply.
+        if (next === activityRef.current) return;
+        updateActivity(next);
         startTyping();
       })
       .subscribe((nextStatus) => {
@@ -312,7 +338,7 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
       void realtime.removeChannel(channel);
       realtime.disconnect();
     };
-  }, [apiBase, config.realtime.publishableKey, config.realtime.url, session, signsOfLife, startTyping, stopTyping]);
+  }, [apiBase, config.realtime.publishableKey, config.realtime.url, session, signsOfLife, startTyping, stopTyping, updateActivity]);
 
   useEffect(() => {
     sessionRef.current = session;
@@ -418,6 +444,7 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
     // nothing (appendMessage ignores one that already arrived).
     if (saved) {
       const message = saved;
+      updateActivity(endActivity(activityRef.current, message.id));
       setMessages((current) => appendMessage(current, message));
     } else if (outcome === "answered" || outcome === "escalated") {
       refetchMessages();
@@ -432,7 +459,7 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
   useEffect(() => {
     const container = messagesRef.current;
     if (container) container.scrollTop = container.scrollHeight;
-  }, [messages, typing, draft, progress]);
+  }, [messages, typing, draft, activity]);
 
   // Grow the textarea with its content; CSS max-height caps it at ~4 lines.
   useEffect(() => {
@@ -531,9 +558,15 @@ function ChatApp({ apiBase, config, onClose }: Omit<MountOptions, "shadow">) {
           </div>
         ) : typing ? (
           <div class={`row agent${lastIsAgent ? " grouped" : ""}`}>
-            <div class="bubble typing" aria-label={progress ?? "Typing"}>
-              <span /><span /><span />
-              {progress ? <em class="progress">{progress}</em> : null}
+            <div class="bubble typing">
+              {activity.current?.steps.length ? (
+                <ul class="steps">
+                  {activity.current.steps.map((step) => (
+                    <li key={step.id} class={step.state} title={stepLabel(step)}>{stepLabel(step)}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <div class="dots" role="img" aria-label="Typing"><span /><span /><span /></div>
             </div>
           </div>
         ) : null}

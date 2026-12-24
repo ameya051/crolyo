@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { applyDelta, clearDraft } from "./stream-state";
+import type { AgentStatusStep } from "../lib/types/widget";
+import { applyDelta, applyStatus, clearDraft, endActivity, NO_ACTIVITY, stepLabel } from "./stream-state";
 
 const delta = (seq: number, text: string, stream_id = "s1") => ({ stream_id, seq, text });
 
@@ -32,5 +33,47 @@ describe("widget stream state", () => {
     const draft = applyDelta(null, delta(0, "Hi"));
     expect(clearDraft(draft, "s1")).toBeNull();
     expect(clearDraft(draft, "visitor-msg")).toBe(draft);
+  });
+});
+
+describe("widget agent activity", () => {
+  const searching: AgentStatusStep = { id: "search-1", kind: "search", state: "active", query: "refunds" };
+  const found: AgentStatusStep = { ...searching, state: "done", count: 2 };
+  const handoff: AgentStatusStep = { id: "handoff", kind: "handoff", state: "active" };
+  const status = (seq: number, steps: AgentStatusStep[], stream_id = "s1") => ({ stream_id, seq, steps, text: "" });
+
+  it("shows the newest steps and ignores reordered events", () => {
+    const state = applyStatus(NO_ACTIVITY, status(2, [found]));
+    expect(state.current?.steps).toEqual([found]);
+    expect(applyStatus(state, status(1, [searching]))).toBe(state);
+  });
+
+  it("ignores a late event after the turn's answer", () => {
+    const ended = endActivity(NO_ACTIVITY, "s1");
+    expect(applyStatus(ended, status(1, [searching]))).toBe(ended);
+    expect(applyStatus(ended, status(1, [searching], "s2")).current?.streamId).toBe("s2");
+  });
+
+  it("ignores a late event after a handoff message, which has its own id", () => {
+    const ended = endActivity(applyStatus(NO_ACTIVITY, status(1, [handoff])), "handoff-message");
+    expect(ended.current).toBeNull();
+    expect(applyStatus(ended, status(2, [handoff]))).toBe(ended);
+  });
+
+  it("still accepts a newer turn's events after an older turn's answer", () => {
+    const newer = applyStatus(NO_ACTIVITY, status(1, [searching], "s2"));
+    const afterOldAnswer = endActivity(newer, "s1");
+    expect(applyStatus(afterOldAnswer, status(2, [found], "s2")).current?.steps).toEqual([found]);
+  });
+
+  it("ignores payloads without steps", () => {
+    expect(applyStatus(NO_ACTIVITY, { text: "Checking…" } as never)).toBe(NO_ACTIVITY);
+  });
+
+  it("labels steps", () => {
+    expect(stepLabel(searching)).toBe("Searching for “refunds”");
+    expect(stepLabel(found)).toBe("Found 2 articles for “refunds”");
+    expect(stepLabel({ ...found, count: 1 })).toBe("Found 1 article for “refunds”");
+    expect(stepLabel({ ...found, count: 0 })).toBe("No match for “refunds”");
   });
 });

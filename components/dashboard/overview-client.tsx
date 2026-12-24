@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRightIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 
+import { MAX_SITES_PER_USER } from "@/lib/validations/site";
 import { useSites } from "@/components/dashboard/sites-provider";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -18,7 +19,7 @@ export function OverviewClient() {
     <div className="space-y-10">
       <PageHeader
         title="Overview"
-        description={isLoading ? "\u00a0" : sites.length ? `${sites.length} ${sites.length === 1 ? "site" : "sites"}` : "Add a site to start routing chats to Slack"}
+        description={isLoading ? "\u00a0" : sites.length ? `${sites.length} of ${MAX_SITES_PER_USER} sites` : "Add a site to start routing chats to Slack"}
       />
 
       {isLoading ? (
@@ -46,7 +47,11 @@ export function OverviewClient() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-medium text-foreground">Your sites</h2>
-              <Link href="/sites/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8 gap-1.5 px-2.5" })}><PlusIcon className="size-4" />Add site</Link>
+              {sites.length < MAX_SITES_PER_USER ? (
+                <Link href="/sites/new" className={buttonVariants({ variant: "ghost", size: "sm", className: "h-8 gap-1.5 px-2.5" })}><PlusIcon className="size-4" />Add site</Link>
+              ) : (
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5" disabled><PlusIcon className="size-4" />Site limit reached</Button>
+              )}
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {sites.map((site) => (

@@ -11,7 +11,9 @@ import type {
 import {
   createSite as createSiteRequest,
   deleteSite as deleteSiteRequest,
+  linkSlackWorkspace as linkSlackWorkspaceRequest,
   listSites,
+  unlinkSlack as unlinkSlackRequest,
   updateSite as updateSiteRequest,
 } from "@/lib/api/sitesApi";
 
@@ -23,6 +25,8 @@ type SitesContextValue = {
   createSite: (input: CreateSiteRequest) => ReturnType<typeof createSiteRequest>;
   updateSite: (input: UpdateSiteRequest) => ReturnType<typeof updateSiteRequest>;
   deleteSite: (input: DeleteSiteRequest) => ReturnType<typeof deleteSiteRequest>;
+  linkSlackWorkspace: typeof linkSlackWorkspaceRequest;
+  unlinkSlack: typeof unlinkSlackRequest;
 };
 
 const SitesContext = createContext<SitesContextValue | null>(null);
@@ -81,9 +85,31 @@ export function SitesProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, []);
 
+  const linkSlackWorkspace = useCallback(async (siteId: string, connectionId: string) => {
+    const result = await linkSlackWorkspaceRequest(siteId, connectionId);
+    if (result.site) setSites((current) => replaceSite(current, result.site));
+    return result;
+  }, []);
+
+  const unlinkSlack = useCallback(async (siteId: string) => {
+    const result = await unlinkSlackRequest(siteId);
+    if (result.site) setSites((current) => replaceSite(current, result.site));
+    return result;
+  }, []);
+
   const value = useMemo(
-    () => ({ sites, isLoading, error, refresh, createSite, updateSite, deleteSite }),
-    [sites, isLoading, error, refresh, createSite, updateSite, deleteSite]
+    () => ({
+      sites,
+      isLoading,
+      error,
+      refresh,
+      createSite,
+      updateSite,
+      deleteSite,
+      linkSlackWorkspace,
+      unlinkSlack,
+    }),
+    [sites, isLoading, error, refresh, createSite, updateSite, deleteSite, linkSlackWorkspace, unlinkSlack]
   );
 
   return <SitesContext.Provider value={value}>{children}</SitesContext.Provider>;

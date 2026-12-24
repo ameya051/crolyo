@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Site } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { MAX_SITES_PER_USER } from "@/lib/validations/site";
 
 export function SiteSwitcher({ sites }: { sites: Site[] }) {
   const pathname = usePathname();
@@ -85,10 +86,17 @@ export function SiteSwitcher({ sites }: { sites: Site[] }) {
           })}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/sites/new" />}>
-          <PlusIcon className="size-4" />
-          <span>Add new site</span>
-        </DropdownMenuItem>
+        {sites.length < MAX_SITES_PER_USER ? (
+          <DropdownMenuItem render={<Link href="/sites/new" />}>
+            <PlusIcon className="size-4" />
+            <span>Add new site</span>
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled>
+            <PlusIcon className="size-4" />
+            <span>{MAX_SITES_PER_USER}-site limit reached</span>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

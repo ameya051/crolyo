@@ -12,6 +12,7 @@ import {
 } from "@/lib/agent/errors";
 import { detectHumanRequest } from "@/lib/agent/guards";
 import { AGENT_TOOL_SYSTEM_PROMPT, buildMessages, knowledgeBlock, siteContextBlock } from "@/lib/agent/prompt";
+import type { StatusReporter } from "@/lib/agent/status";
 import type { ReplyStreamer } from "@/lib/agent/stream";
 import {
   ESCALATE_TOOL,
@@ -34,7 +35,6 @@ import { MAX_MESSAGE_LENGTH } from "@/lib/widget";
 const HISTORY_LIMIT = 20;
 const PRE_RETRIEVE_COUNT = 8;
 const SEARCH_RESULT_COUNT = 6;
-export const SEARCH_STATUS_TEXT = "Checking our help docs…";
 /**
  * Graph steps (nodes) a turn may take. The longest legal path is
  * load_context, guard, retrieve, agent, tools, agent, tools, agent,
@@ -81,6 +81,8 @@ export type TurnContext = {
   /** Query embedding, started before the graph so it overlaps the history load. */
   embedding: Promise<QueryEmbedding | null>;
   streamer: ReplyStreamer;
+  /** Shows the visitor what the agent is doing until reply text starts. */
+  status: StatusReporter;
   signal: AbortSignal;
   limits: TurnLimits;
   trace: TraceCallbackHandler;
@@ -321,11 +323,21 @@ async function agent(state: State, config: RunnableConfig): Promise<Update> {
   return { messages: [message] };
 }
 
-async function runSearch(turn: TurnContext, call: ToolCall): Promise<{ message: ToolMessage; chunks: RetrievedChunk[] }> {
+/** Distinct pages (or files / pasted texts) behind the chunks: what a visitor would call an article. */
+function countArticles(chunks: RetrievedChunk[]): number {
+  return new Set(chunks.map((chunk) => chunk.pageUrl ?? chunk.sourceId)).size;
+}
+
+async function runSearch(
+  turn: TurnContext,
+  call: ToolCall,
+  stepId: string
+): Promise<{ message: ToolMessage; chunks: RetrievedChunk[] }> {
   const { query } = SearchKnowledgeArgs.parse(call.args);
   const started = Date.now();
   const embedding = await turn.deps.embed(query, turn.signal).catch(() => null);
   const chunks = await turn.deps.search(turn.site.id, query, embedding, SEARCH_RESULT_COUNT, turn.signal);
+  turn.status.finishSearch(stepId, countArticles(chunks));
   turn.trace.addStep({
     kind: "tool",
     name: SEARCH_TOOL,
@@ -340,17 +352,16 @@ async function tools(state: State, config: RunnableConfig): Promise<Update> {
   const turn = turnOf(config);
   const calls = (state.messages.at(-1) as AIMessage).tool_calls ?? [];
   const searches = calls.filter((call) => call.name === SEARCH_TOOL);
-  if (searches.length > 0) {
-    turn.deps
-      .broadcast(turn.conversationId, "status", { text: SEARCH_STATUS_TEXT })
-      .catch((error) => logger.warn("agent.status.broadcast_failed", { reason: error instanceof Error ? error.message : "unknown" }));
-  }
+  const stepId = (call: ToolCall) => `search-${state.searchCount + searches.indexOf(call) + 1}`;
+  turn.status.startSearches(
+    searches.map((call) => ({ id: stepId(call), query: SearchKnowledgeArgs.parse(call.args).query }))
+  );
 
   // Every tool_use needs a tool_result; only searches run mid-turn, in parallel.
   const results = await Promise.all(
     calls.map((call) =>
       call.name === SEARCH_TOOL
-        ? runSearch(turn, call)
+        ? runSearch(turn, call, stepId(call))
         : {
             message: new ToolMessage({
               tool_call_id: call.id ?? "",
@@ -371,6 +382,7 @@ async function tools(state: State, config: RunnableConfig): Promise<Update> {
 async function respond(state: State, config: RunnableConfig): Promise<Update> {
   const turn = turnOf(config);
   turn.onFinalizing();
+  turn.status.close();
   const answer = state.reply!;
   const reply = answer.reply.trim().slice(0, MAX_MESSAGE_LENGTH);
   const retrievedIds = state.chunks.map((chunk) => chunk.id);
@@ -409,6 +421,7 @@ async function respond(state: State, config: RunnableConfig): Promise<Update> {
 async function escalate(state: State, config: RunnableConfig): Promise<Update> {
   const turn = turnOf(config);
   turn.onFinalizing();
+  turn.status.handoff();
   await turn.streamer.abort();
   const escalation = state.escalation!;
   const result = await turn.deps.escalate({
