@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SEARCH_STATUS_TEXT } from "@/lib/agent/graph";
+import { HANDOFF_STATUS_TEXT, SEARCH_STATUS_TEXT } from "@/lib/agent/status";
 import { createFakeDeps, eventsOf, type ScriptStep, testChunks, testSite } from "@/lib/agent/test-helpers";
 import { MAX_MESSAGE_LENGTH } from "@/lib/widget";
 import { runTurn } from "@/lib/agent/turn";
@@ -96,12 +96,52 @@ describe("runTurn: graph paths", () => {
 
     expect(result.outcome).toBe("answered");
     expect(world.searches.map((item) => item.query)).toEqual(["How long does shipping take?", "international shipping"]);
-    expect(eventsOf(world, "status")).toEqual([{ text: SEARCH_STATUS_TEXT }]);
+    const step = { id: "search-1", kind: "search", query: "international shipping" };
+    const common = { stream_id: world.replies[0].id, text: SEARCH_STATUS_TEXT };
+    expect(eventsOf(world, "status")).toEqual([
+      { ...common, seq: 1, steps: [{ ...step, state: "active" }] },
+      { ...common, seq: 2, steps: [{ ...step, state: "done", count: 1 }] },
+    ]);
     expect(world.replies[0].metadata.used_chunk_ids).toEqual(["chunk-2"]);
     expect(world.runs.get("visitor-1")!.update!.searchCount).toBe(1);
     expect(world.steps.some((step) => step.kind === "tool" && step.name === "search_knowledge")).toBe(true);
     // The second model call sees the tool result.
     expect(model.inputs[1].at(-1)!.getType()).toBe("tool");
+  });
+
+  it("shows no steps when the first retrieval is enough", async () => {
+    const { deps, world } = createFakeDeps({ script: [respond()] });
+    await run(deps);
+    expect(eventsOf(world, "status")).toHaveLength(0);
+  });
+
+  it("shows parallel searches as separate steps", async () => {
+    const { deps, world } = createFakeDeps({
+      script: [
+        { tool: "search_knowledge", args: { query: "a" }, extraCalls: [{ tool: "search_knowledge", args: { query: "b" } }] },
+        respond(),
+      ],
+    });
+    await run(deps);
+
+    const statuses = eventsOf(world, "status") as { steps: unknown[] }[];
+    expect(statuses[0].steps).toMatchObject([
+      { id: "search-1", query: "a", state: "active" },
+      { id: "search-2", query: "b", state: "active" },
+    ]);
+    expect(statuses.at(-1)!.steps).toMatchObject([{ state: "done", count: 0 }, { state: "done", count: 0 }]);
+  });
+
+  it.each([
+    ["the guard", { script: [respond()], visitorContent: "Can I talk to a human please" }],
+    ["the model", { script: [{ tool: "escalate_to_human", args: { reason: "high_risk", summary: "s", reply: "r" } }] }],
+    ["a failure", { script: [{ error: serverError() }] }],
+  ])("shows a handoff step when %s escalates", async (_source, options) => {
+    const { deps, world } = createFakeDeps(options);
+    await run(deps);
+    expect(eventsOf(world, "status")).toEqual([
+      expect.objectContaining({ text: HANDOFF_STATUS_TEXT, steps: [{ id: "handoff", kind: "handoff", state: "active" }] }),
+    ]);
   });
 
   it("stops when a newer visitor message exists", async () => {

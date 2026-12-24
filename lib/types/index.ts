@@ -21,6 +21,8 @@ export type {
 } from "./api"
 
 export type {
+  AgentStatusPayload,
+  AgentStatusStep,
   SlackConnectionRef,
   WidgetConversation,
   WidgetMessage,

@@ -36,3 +36,20 @@ export type WidgetMessage = {
   content: string
   createdAt: string
 }
+
+/** One visible action of an AI turn, shown in the widget's typing bubble. */
+export type AgentStatusStep =
+  | { id: string; kind: "search"; state: "active"; query: string }
+  | { id: string; kind: "search"; state: "done"; query: string; count: number }
+  | { id: string; kind: "handoff"; state: "active" }
+
+/** Payload of the `status` broadcast. */
+export type AgentStatusPayload = {
+  /** The turn's reply stream: the same id as its deltas and saved answer. */
+  stream_id: string
+  seq: number
+  /** Every step so far, so a dropped broadcast is repaired by the next one. */
+  steps: AgentStatusStep[]
+  /** Label of the latest step, for cached widgets that predate `steps`. */
+  text: string
+}
