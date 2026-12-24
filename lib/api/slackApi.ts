@@ -2,6 +2,13 @@ import { logger } from "@/lib/logger";
 
 const SLACK_API_BASE = "https://slack.com/api";
 
+/** Slack's answers when a token no longer works, e.g. because the app was uninstalled. */
+const DEAD_TOKEN_ERRORS = new Set(["not_authed", "invalid_auth", "account_inactive", "token_revoked"]);
+
+export function isDeadTokenError(error: string | undefined): boolean {
+  return DEAD_TOKEN_ERRORS.has(error ?? "");
+}
+
 export interface SlackOAuthResult {
   ok: boolean;
   access_token?: string;
@@ -123,6 +130,28 @@ export async function deleteSlackMessage(
   }
 }
 
+/** True only when Slack says the token is dead; an unreachable Slack counts as alive. */
+export async function isSlackTokenDead(botToken: string): Promise<boolean> {
+  const startedAt = Date.now();
+  try {
+    const response = await fetch(`${SLACK_API_BASE}/auth.test`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${botToken}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    const data = (await response.json()) as { ok: boolean; error?: string };
+    logger.info("slack.auth.test.completed", {
+      ok: data.ok,
+      errorCode: data.error,
+      durationMs: Date.now() - startedAt,
+    });
+    return !data.ok && isDeadTokenError(data.error);
+  } catch (error) {
+    logger.error("slack.auth.test.failed", error, { durationMs: Date.now() - startedAt });
+    return false;
+  }
+}
+
 export async function uninstallSlackApp(
   botToken: string
 ): Promise<{ ok: boolean; error?: string }> {
@@ -137,6 +166,8 @@ export async function uninstallSlackApp(
         client_id: process.env.SLACK_CLIENT_ID!,
         client_secret: process.env.SLACK_CLIENT_SECRET!,
       }),
+      // Must stay well under the hold set by begin_slack_connection_removal.
+      signal: AbortSignal.timeout(10_000),
     });
     const data = await response.json();
     logger.info("slack.uninstall.completed", {

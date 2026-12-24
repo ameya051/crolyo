@@ -188,6 +188,28 @@ export async function listSlackWorkspaces(): Promise<SlackWorkspacesResponse> {
   return { workspaces: data.map((row) => ({ id: row.id as string, name: row.workspace_name as string })) };
 }
 
+/**
+ * Counts open chats whose thread is in this workspace although their site has since moved to
+ * another one. Chats of disconnected sites are left out: they no longer reach Slack anyway.
+ * Null if the count couldn't be loaded.
+ */
+export async function countMovedSiteChats(connectionId: string): Promise<number | null> {
+  const supabase = createClient();
+  const { count, error } = await supabase
+    .from("conversations")
+    .select("id, site:sites!inner(slack_connection_id)", { count: "exact", head: true })
+    .eq("slack_connection_id", connectionId)
+    .eq("status", "open")
+    // Also drops null, i.e. disconnected sites.
+    .neq("site.slack_connection_id", connectionId);
+
+  if (error || count === null) {
+    clientLogger.error("slack.workspaces.count_chats.failed", error, { connectionId, errorCode: error?.code });
+    return null;
+  }
+  return count;
+}
+
 async function updateSiteSlack(
   siteId: string,
   values: Record<string, string | null>,

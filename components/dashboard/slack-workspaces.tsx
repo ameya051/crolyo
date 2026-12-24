@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { countMovedSiteChats } from "@/lib/api/sitesApi";
 import type { SlackWorkspace } from "@/lib/types";
 
 export function SlackWorkspaces() {
@@ -57,6 +58,20 @@ export function SlackWorkspaces() {
   );
 }
 
+/** What removal does to open chats left behind by sites that changed workspace. */
+function movedChatsWarning(count: number | null | undefined) {
+  if (count === undefined) return "Checking for open chats that still use it…";
+  if (count === 0) return null;
+  const effect =
+    "Replies in their current Slack threads will stop reaching visitors, and new visitor messages will go to each site's current workspace.";
+  if (count === null) {
+    return `We couldn't check for open chats from sites that have changed workspace. If any still use this one: ${effect}`;
+  }
+  return `${count} open ${count === 1 ? "chat" : "chats"} from sites that have changed workspace still ${
+    count === 1 ? "uses" : "use"
+  } this one. ${effect}`;
+}
+
 function WorkspaceRow({
   workspace,
   siteNames,
@@ -68,6 +83,15 @@ function WorkspaceRow({
 }) {
   const [open, setOpen] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  // Undefined while loading, null if it couldn't be loaded.
+  const [movedChats, setMovedChats] = useState<number | null>();
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) return;
+    setMovedChats(undefined);
+    void countMovedSiteChats(workspace.id).then(setMovedChats);
+  };
 
   const handleRemove = async () => {
     setIsRemoving(true);
@@ -97,7 +121,7 @@ function WorkspaceRow({
           {siteNames.length ? `Used by ${siteNames.join(", ")}` : "Not used by any site"}
         </p>
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger render={<Button variant="outline" className="h-9 shrink-0 px-4" />}>
           Remove workspace
         </DialogTrigger>
@@ -107,13 +131,18 @@ function WorkspaceRow({
             <DialogDescription>
               {siteNames.length
                 ? `Visitor messages from ${siteNames.join(", ")} will stop reaching Slack, including in open chats.`
-                : "None of your sites use this workspace."}{" "}
+                : "None of your sites currently use this workspace."}{" "}
+              {movedChatsWarning(movedChats)}{" "}
               Crolyo is also uninstalled from Slack, unless another Crolyo account uses this workspace.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" disabled={isRemoving} />}>Cancel</DialogClose>
-            <Button variant="destructive" disabled={isRemoving} onClick={() => void handleRemove()}>
+            <Button
+              variant="destructive"
+              disabled={isRemoving || movedChats === undefined}
+              onClick={() => void handleRemove()}
+            >
               {isRemoving ? "Removing…" : "Remove workspace"}
             </Button>
           </DialogFooter>
