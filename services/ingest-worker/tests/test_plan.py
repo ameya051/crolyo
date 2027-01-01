@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 
 from ingest_worker.chunk import chunk_document, content_hash
-from ingest_worker.plan import Chunk, Page, PageOutcome, plan_version
+from ingest_worker.models import Chunk, Page, PageOutcome
+from ingest_worker.plan import plan_version
 
 MODEL = "voyageai/voyage-4-large"
 NOW = datetime(2026, 11, 1, tzinfo=UTC)

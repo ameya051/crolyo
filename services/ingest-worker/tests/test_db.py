@@ -21,12 +21,13 @@ import respx
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
-from ingest_worker import db, safe_fetch
+from ingest_worker import db, job_queue, safe_fetch
 from ingest_worker.config import Settings
 from ingest_worker.embed import Embedder, to_pgvector
 from ingest_worker.enums import PG_ENUMS
 from ingest_worker.errors import PermanentSyncError, TransientSyncError
-from ingest_worker.pipeline import Deps, sync_source
+from ingest_worker.models import Job
+from ingest_worker.pipeline import SyncDependencies, sync_source
 from ingest_worker.storage import Storage
 
 ADMIN_URL = os.environ.get("TEST_DATABASE_URL")
@@ -78,10 +79,10 @@ def vector_for(text: str) -> str:
 
 
 @pytest.fixture
-async def deps(settings: Settings) -> AsyncIterator[Deps]:
+async def deps(settings: Settings) -> AsyncIterator[SyncDependencies]:
     settings.embedding_dimensions = DIMS
     async with httpx.AsyncClient() as client:
-        yield Deps(settings, client, FakeEmbedder(settings, client), Storage(settings, client))
+        yield SyncDependencies(settings, client, FakeEmbedder(settings, client), Storage(settings, client))
 
 
 async def make_site(conn: db.Conn) -> uuid.UUID:
@@ -116,18 +117,18 @@ async def enqueue(conn: db.Conn, source_id: uuid.UUID) -> None:
     await conn.execute("select public.enqueue_knowledge_job(%s)", (source_id,))
 
 
-async def claim(conn: db.Conn, worker: str = "w1") -> db.Job:
-    job = await db.claim_job(conn, worker, 300, 3)
+async def claim(conn: db.Conn, worker: str = "w1") -> Job:
+    job = await job_queue.claim_job(conn, worker, 300, 3)
     assert job is not None
     return job
 
 
-async def run_sync(deps: Deps, conn: db.Conn, source_id: uuid.UUID) -> db.Job:
+async def run_sync(deps: SyncDependencies, conn: db.Conn, source_id: uuid.UUID) -> Job:
     await enqueue(conn, source_id)
     job = await claim(conn)
     assert job.source_id == source_id
     await sync_source(deps, conn, job, final_attempt=False)
-    await db.complete_job(conn, job, "w1")
+    await job_queue.complete_job(conn, job, "w1")
     return job
 
 
@@ -163,7 +164,9 @@ async def test_python_enum_mirrors_match_postgres(conn: db.Conn) -> None:
         assert labels == [member.value for member in enum_class], name
 
 
-async def test_text_source_sync_then_edit_reindexes_only_changed_chunks(deps: Deps, conn: db.Conn) -> None:
+async def test_text_source_sync_then_edit_reindexes_only_changed_chunks(
+    deps: SyncDependencies, conn: db.Conn
+) -> None:
     site_id = await make_site(conn)
     source_id = await add_text_source(conn, site_id, "FAQ", FAQ)
     embedder = deps.embedder
@@ -200,7 +203,7 @@ async def test_text_source_sync_then_edit_reindexes_only_changed_chunks(deps: De
     assert (await source_row(conn, source_id))["active_version"] == 3
 
 
-async def test_vector_search_and_cross_source_dedupe(deps: Deps, conn: db.Conn) -> None:
+async def test_vector_search_and_cross_source_dedupe(deps: SyncDependencies, conn: db.Conn) -> None:
     site_id = await make_site(conn)
     first = await add_text_source(conn, site_id, "FAQ", FAQ)
     second = await add_text_source(conn, site_id, "FAQ", FAQ)  # identical content
@@ -214,7 +217,7 @@ async def test_vector_search_and_cross_source_dedupe(deps: Deps, conn: db.Conn) 
     assert vector_hits and vector_hits[0]["title"] == "FAQ > Shipping"
 
 
-async def test_conflicts_between_sources_are_flagged(deps: Deps, conn: db.Conn) -> None:
+async def test_conflicts_between_sources_are_flagged(deps: SyncDependencies, conn: db.Conn) -> None:
     site_id = await make_site(conn)
     first = await add_text_source(
         conn, site_id, "Old pricing", "## Pro plan\nThe Pro plan costs $29 per month."
@@ -246,11 +249,11 @@ async def test_claims_are_exclusive_and_expired_leases_are_recovered(
     source_id = await add_text_source(conn, site_id, "FAQ", FAQ)
     await enqueue(conn, source_id)
 
-    async def try_claim(worker: str) -> db.Job | None:
+    async def try_claim(worker: str) -> Job | None:
         async with await AsyncConnection.connect(
             database_url, autocommit=True, row_factory=dict_row
         ) as other:
-            return await db.claim_job(other, worker, 300, 3)
+            return await job_queue.claim_job(other, worker, 300, 3)
 
     results = await asyncio.gather(try_claim("a"), try_claim("b"))
     claimed = [job for job in results if job is not None]
@@ -258,7 +261,7 @@ async def test_claims_are_exclusive_and_expired_leases_are_recovered(
 
     # Simulate a crashed worker: expire the lease, and another worker re-claims it.
     await conn.execute("update public.knowledge_jobs set locked_until = now() - interval '1 second'")
-    again = await db.claim_job(conn, "c", 300, 3)
+    again = await job_queue.claim_job(conn, "c", 300, 3)
     assert again is not None and again.id == claimed[0].id and again.attempts == 2
 
 
@@ -272,8 +275,8 @@ async def test_exhausted_expired_jobs_fail_the_source(conn: db.Conn) -> None:
     await conn.execute(
         "update public.knowledge_jobs set attempts = 3, locked_until = now() - interval '1 second'"
     )
-    assert await db.claim_job(conn, "w2", 300, 3) is None  # no attempts left to claim
-    assert await db.fail_exhausted_jobs(conn, 3) == 1
+    assert await job_queue.claim_job(conn, "w2", 300, 3) is None  # no attempts left to claim
+    assert await job_queue.fail_exhausted_jobs(conn, 3) == 1
 
     cursor = await conn.execute(
         "select status, locked_by, finished_at from public.knowledge_jobs where id = %s", (job.id,)
@@ -292,7 +295,7 @@ async def test_enqueue_during_a_run_requeues_after_completion(conn: db.Conn) -> 
     await enqueue(conn, source_id)
     job = await claim(conn)
     await enqueue(conn, source_id)  # e.g. the owner edits while a sync runs
-    await db.complete_job(conn, job, "w1")
+    await job_queue.complete_job(conn, job, "w1")
     cursor = await conn.execute("select status, attempts from public.knowledge_jobs where id = %s", (job.id,))
     row = await cursor.fetchone()
     assert row is not None and row["status"] == "queued" and row["attempts"] == 0
@@ -303,14 +306,14 @@ async def test_retryable_failures_back_off_then_fail_the_source(conn: db.Conn) -
     source_id = await add_text_source(conn, site_id, "FAQ", FAQ)
     await enqueue(conn, source_id)
     job = await claim(conn)
-    assert await db.fail_job(conn, job, "w1", "Temporary problem", retryable=True, max_attempts=3)
+    assert await job_queue.fail_job(conn, job, "w1", "Temporary problem", retryable=True, max_attempts=3)
     cursor = await conn.execute("select status, run_after > now() as delayed from public.knowledge_jobs")
     row = await cursor.fetchone()
     assert row is not None and row["status"] == "queued" and row["delayed"]
 
     await conn.execute("update public.knowledge_jobs set run_after = now(), attempts = 3")
     job = await claim(conn)
-    assert not await db.fail_job(conn, job, "w1", "Still broken", retryable=True, max_attempts=3)
+    assert not await job_queue.fail_job(conn, job, "w1", "Still broken", retryable=True, max_attempts=3)
     source = await source_row(conn, source_id)
     assert source["status"] == "failed" and source["error"] == "Still broken"
 
@@ -331,7 +334,9 @@ PAGE = (
 
 
 @respx.mock
-async def test_site_outage_keeps_the_previous_version(deps: Deps, conn: db.Conn, public_dns: None) -> None:
+async def test_site_outage_keeps_the_previous_version(
+    deps: SyncDependencies, conn: db.Conn, public_dns: None
+) -> None:
     site_id = await make_site(conn)
     cursor = await conn.execute(
         "insert into public.knowledge_sources (site_id, type, title, url, sync_interval_hours) "
@@ -361,7 +366,7 @@ async def test_site_outage_keeps_the_previous_version(deps: Deps, conn: db.Conn,
 
 @respx.mock
 async def test_unreachable_start_page_on_first_sync_fails_permanently(
-    deps: Deps, conn: db.Conn, public_dns: None
+    deps: SyncDependencies, conn: db.Conn, public_dns: None
 ) -> None:
     site_id = await make_site(conn)
     cursor = await conn.execute(
