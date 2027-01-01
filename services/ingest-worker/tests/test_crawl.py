@@ -5,7 +5,7 @@ import respx
 from ingest_worker import safe_fetch
 from ingest_worker.crawl import CrawlLimits, crawl
 from ingest_worker.errors import PermanentSyncError
-from ingest_worker.plan import Page
+from ingest_worker.models import Page
 
 
 @pytest.fixture(autouse=True)

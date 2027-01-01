@@ -99,6 +99,21 @@ async def assert_public_destination(url: str) -> None:
         raise UnsafeUrlError("That address isn't publicly reachable.")
 
 
+async def _read_body(response: httpx.Response, max_bytes: int) -> bytes:
+    """Reads the body, stopping as soon as it is known to exceed `max_bytes`."""
+    declared = response.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > max_bytes:
+        raise ResponseTooLargeError()
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in response.aiter_bytes():
+        received += len(chunk)
+        if received > max_bytes:
+            raise ResponseTooLargeError()
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 async def safe_get(
     client: httpx.AsyncClient,
     url: str,
@@ -107,6 +122,7 @@ async def safe_get(
     max_bytes: int,
     request_timeout: float,
 ) -> FetchResult:
+    """GETs `url`, following redirects by hand so each hop is checked first."""
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         await assert_public_destination(current)
@@ -120,17 +136,8 @@ async def safe_get(
                 current = urljoin(current, location)
                 continue
 
-            declared = response.headers.get("content-length")
-            if declared and declared.isdigit() and int(declared) > max_bytes:
-                raise ResponseTooLargeError()
-            chunks: list[bytes] = []
-            received = 0
-            async for chunk in response.aiter_bytes():
-                received += len(chunk)
-                if received > max_bytes:
-                    raise ResponseTooLargeError()
-                chunks.append(chunk)
-            return FetchResult(url, current, response.status_code, dict(response.headers), b"".join(chunks))
+            body = await _read_body(response, max_bytes)
+            return FetchResult(url, current, response.status_code, dict(response.headers), body)
         finally:
             await response.aclose()
     raise UnsafeUrlError("The link redirected too many times.")

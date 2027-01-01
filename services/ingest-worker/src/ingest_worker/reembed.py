@@ -13,7 +13,7 @@ import asyncio
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
-from ingest_worker import db
+from ingest_worker import job_queue
 from ingest_worker.config import Settings
 from ingest_worker.logging_setup import configure_logging, log
 
@@ -24,7 +24,7 @@ async def main() -> None:
     async with await AsyncConnection.connect(
         settings.database_url, autocommit=True, row_factory=dict_row
     ) as conn:
-        count = await db.enqueue_reembed_all(conn, settings.embedding_model)
+        count = await job_queue.enqueue_reembed_all(conn, settings.embedding_model)
     log.info("reembed.enqueued", count=count, model=settings.embedding_model)
 
 

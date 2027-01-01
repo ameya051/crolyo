@@ -24,7 +24,7 @@ flowchart TB
         extract["extract_html.py<br/>extract_file.py"]
         plan["plan.py + chunk.py<br/>chunk, hash, plan N+1"]
         embed["embed.py<br/>new chunks only"]
-        activate["db.py<br/>write_and_activate()<br/>detect_conflicts()"]
+        activate["knowledge_store.py<br/>write_and_activate()<br/>detect_conflicts()"]
     end
 
     web["Public websites"]
@@ -69,10 +69,10 @@ flowchart TB
 - **Triggers:** the dashboard (add, re-sync, edit, replace), the per-source sync
   webhook, and the scheduler, which re-crawls URL sources every 6h, 24h or
   weekly.
-- **Queue:** `db.claim_job()` uses `FOR UPDATE SKIP LOCKED` with a
+- **Queue:** `job_queue.claim_job()` uses `FOR UPDATE SKIP LOCKED` with a
   5-minute lease that is renewed every minute. A crashed worker's job is
   re-claimed when its lease expires; if that was its last attempt, the
-  scheduler fails it instead (`db.fail_exhausted_jobs()`). Running several
+  scheduler fails it instead (`job_queue.fail_exhausted_jobs()`). Running several
   workers is safe.
 
 Supported files: PDF (text layer; scanned PDFs are rejected with a clear

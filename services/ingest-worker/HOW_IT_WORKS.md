@@ -11,13 +11,13 @@ one, and swaps it in atomically.
  Next.js                                Postgres (Supabase)                       Worker (ECS Fargate)
  ───────                                ───────────────────                       ────────────────────
  app/actions/knowledge.ts ──┐
- app/api/knowledge/hooks/   ├─ rpc ──▶ enqueue_knowledge_job() ──pg_notify──▶  listen()  ─┐
+ app/api/knowledge/hooks/   ├─ rpc ──▶ enqueue_knowledge_job() ──pg_notify──▶  listener  ─┐
    [sourceId]/route.ts ─────┘            │                                                ├─▶ wake ─▶ claim_available()
                                          ▼                                    poll 5s ────┘              │
- worker.schedule() every 60s ─────▶ knowledge_jobs ◀── claim_job()  (SKIP LOCKED, 5-min lease) ─────────┘
+ run_scheduler() every 60s ───────▶ knowledge_jobs ◀── claim_job()  (SKIP LOCKED, 5-min lease) ─────────┘
    (enqueue_due_syncs)                   │                                                               │
                                          │                                              run_job() ×3 concurrent
-                                         │                                                   │  keep_lease() renews every 60s
+                                         │                                                   │  renew_lease_until_done() renews every 60s
                                          │                                                   ▼
                                          │                                        pipeline.sync_source()
                                          │                                                   │
@@ -27,38 +27,46 @@ one, and swaps it in atomically.
 
 ## 2. Where the logic lives
 
-| File | Lines | What it holds |
-|---|---|---|
-| `src/ingest_worker/pipeline.py` | 139 | **Start here.** `sync_source()` runs one whole sync |
-| `src/ingest_worker/plan.py` | 210 | **The core logic.** `plan_version()` decides, for each page, whether to reuse, re-chunk, drop or mark stale. No I/O |
-| `src/ingest_worker/db.py` | 476 | All the SQL: claiming jobs, leases, retry and backoff, loading the live version, writing the new one |
-| `src/ingest_worker/main.py` | 194 | The `Worker` class: LISTEN/NOTIFY, polling, a concurrency limit, lease renewal, draining on SIGTERM |
-| `src/ingest_worker/crawl.py` | 156 | Same-site BFS crawl. Maps HTTP results to `ok / not_modified / gone / transient` |
-| `src/ingest_worker/safe_fetch.py` | 136 | SSRF-safe GET that checks every redirect against public IPs |
-| `src/ingest_worker/extract_html.py` / `extract_file.py` | 90 / 180 | Converts HTML (trafilatura), PDF, DOCX and TXT/MD to Markdown |
-| `src/ingest_worker/chunk.py` | 119 | Splits on headings, keeps chunks to about 400 tokens with 15% overlap, and computes a SHA-256 of the normalized content |
-| `src/ingest_worker/embed.py` | 95 | Calls OpenRouter embeddings in batches of 64, with retries and a dimension check |
-| `src/ingest_worker/errors.py` | 21 | `PermanentSyncError` / `TransientSyncError`; `user_message` is what the dashboard shows |
-| `src/ingest_worker/reembed.py` | 32 | CLI that enqueues a `reembed` job for every source after `EMBEDDING_MODEL` changes |
-| `supabase/migrations/20261101000000_knowledge_base_ai_agent.sql` | — | `enqueue_knowledge_job`, `match_knowledge_chunks` (hybrid retrieval) |
+| File | What it holds |
+|---|---|
+| `src/ingest_worker/pipeline.py` | **Start here.** `sync_source()` runs one whole sync |
+| `src/ingest_worker/models.py` | The data types passed between the modules: `Job`, `Source`, `PageOutcome`, `Page`, `Chunk`, `VersionPlan` |
+| `src/ingest_worker/plan.py` | **The core logic.** `plan_version()` decides, for each page, whether to reuse, re-chunk, drop or mark stale. `PlanBuilder` has one method per case. No I/O |
+| `src/ingest_worker/main.py` | The `Worker` class: LISTEN/NOTIFY, polling, a concurrency limit, lease renewal, draining on SIGTERM |
+| `src/ingest_worker/job_queue.py` | SQL for jobs: claiming, leases, retry and backoff, scheduled re-syncs |
+| `src/ingest_worker/knowledge_store.py` | SQL for content: loading the live version, writing and activating the new one, detecting conflicts |
+| `src/ingest_worker/db.py` | The connection type and query helpers the two SQL modules share |
+| `src/ingest_worker/crawl.py` | Same-site BFS crawl. Maps HTTP results to `ok / not_modified / gone / transient` |
+| `src/ingest_worker/safe_fetch.py` | SSRF-safe GET that checks every redirect against public IPs |
+| `src/ingest_worker/extract_html.py` / `extract_file.py` | Converts HTML (trafilatura), PDF, DOCX and TXT/MD to Markdown |
+| `src/ingest_worker/chunk.py` | Splits on headings, keeps chunks to about 400 tokens with 15% overlap, and computes a SHA-256 of the normalized content |
+| `src/ingest_worker/embed.py` | Calls OpenRouter embeddings in batches of 64, with retries and a dimension check |
+| `src/ingest_worker/storage.py` | Downloads and deletes uploaded files in Supabase Storage |
+| `src/ingest_worker/errors.py` | `PermanentSyncError` / `TransientSyncError`; `user_message` is what the dashboard shows |
+| `src/ingest_worker/reembed.py` | CLI that enqueues a `reembed` job for every source after `EMBEDDING_MODEL` changes |
+| `supabase/migrations/20261101000000_knowledge_base_ai_agent.sql` | `enqueue_knowledge_job`, `match_knowledge_chunks` (hybrid retrieval) |
 
 ### How the files connect
 
 An arrow means "imports and calls". `main.py` also builds the `Embedder`,
-`Storage` and HTTP client and hands them to `pipeline.py` as `Deps`.
+`Storage` and HTTP client and hands them to `pipeline.py` as
+`SyncDependencies`.
 
 ```
  main.py                                                    reembed.py
  worker loop, leases, retries                       CLI: queue reembed jobs
      │                        │                                 │
      │ sync_source()          │ claim / renew / complete / fail │
-     ▼                        ▼                                 │
- pipeline.py ──────────────▶ db.py ◀────────────────────────────┘
-     │                       all SQL; reads/writes plan.py's dataclasses
+     │                        ▼                                 │
+     │                     job_queue.py ◀───────────────────────┘
+     ▼                     SQL for jobs
+ pipeline.py
+     │
+     ├──▶ knowledge_store.py                      SQL for sources, pages, chunks
      │
      ├──▶ crawl.py ──────────▶ safe_fetch.py      BFS crawl over an SSRF-safe GET
      │      ├────────────────▶ extract_html.py    HTML → Markdown + links
-     │      └────┐ decode_text
+     │      └────┐ guess_text
      │           ▼
      ├──▶ extract_file.py ────┐                   PDF / DOCX / TXT → Markdown
      │                        │ clean_text
@@ -71,8 +79,9 @@ An arrow means "imports and calls". `main.py` also builds the `Embedder`,
 
 Not drawn, to keep it readable:
 
-- `config.py`, `errors.py`, `logging_setup.py` and `enums.py` are shared
-  leaves that most modules import.
+- `models.py`, `config.py`, `errors.py`, `logging_setup.py` and `enums.py` are
+  shared modules that most others import.
+- `db.py` holds the helpers `job_queue.py` and `knowledge_store.py` share.
 - `pipeline.py` also calls `chunk.clean_text` directly for pasted-text sources.
 - `healthcheck.py` imports nothing from the package. Docker's `HEALTHCHECK`
   runs it, and it only checks the heartbeat file `main.py` keeps touching.
@@ -158,7 +167,7 @@ mark_processing          status='processing'; deletes leftover rows with version
    │                     (from an earlier attempt that never activated)
 load_previous_pages      live version N: pages with etag/last-modified/hash/links, plus their chunks
    │
-_gather_outcomes ─┬─ URL  → crawl()       sends If-None-Match / If-Modified-Since
+_fetch_pages ─────┬─ URL  → crawl()       sends If-None-Match / If-Modified-Since
                   ├─ FILE → storage.download → extract_file (in a thread)
                   └─ TEXT → clean_text
    │                     every path returns list[PageOutcome]
@@ -166,7 +175,8 @@ load_embedding_cache     {content_hash: vector} for this source + current model
    │
 plan_version()           pure function, see §5
    │
-guards ── over 50% of pages transient ─▶ TransientSyncError (N keeps serving, retried later)
+_ensure_safe_to_activate()
+       ── over 50% of pages transient ─▶ TransientSyncError (N keeps serving, retried later)
        ── 0 chunks                     ─▶ PermanentSyncError
        ── site over 3000 chunks        ─▶ PermanentSyncError
    │
@@ -196,7 +206,7 @@ transient         no                 drop
 gone (404/410)    —                  drop
 ```
 
-For each chunk, `add_chunk()` keeps the existing embedding only if it came
+For each chunk, `_current_embedding()` keeps the existing embedding only if it came
 from the current model. Otherwise it looks the chunk's hash up in the
 embedding cache. Editing one paragraph therefore re-embeds about one chunk.
 Changing `EMBEDDING_MODEL` makes every chunk come up as missing, which is how
@@ -218,7 +228,7 @@ SSRF-blocked / over 3 MB on the start URL      → PermanentSyncError (elsewhere
 When crawling, links are followed even through unchanged or unreachable pages,
 using the links stored with the previous copy.
 
-## 6. Job lifecycle (`db.py` + SQL)
+## 6. Job lifecycle (`job_queue.py` + SQL)
 
 ```
          enqueue_knowledge_job()
@@ -287,7 +297,7 @@ found through full-text search.
 ## 9. Known gaps
 
 - **Lease renewal can die quietly.** In `main.py`, an exception inside
-  `keep_lease()` (for example a DB blip) isn't caught. The renewal task dies
+  `renew_lease_until_done()` (for example a DB blip) isn't caught. The renewal task dies
   while the sync keeps running. If that sync takes more than 5 minutes, another
   worker can claim the same job and build version N+1 at the same time.
   `complete_job` and `fail_job` only update rows the worker still holds, but

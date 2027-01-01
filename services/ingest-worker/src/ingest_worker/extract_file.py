@@ -113,6 +113,7 @@ def extract_pdf(data: bytes, title: str) -> ExtractedDocument:
 
 
 def _iter_docx_blocks(document: Any) -> Iterable[Paragraph | Table]:
+    """Paragraphs and tables in document order (python-docx lists them separately)."""
     body = document.element.body
     for child in body.iterchildren():
         tag = child.tag.rsplit("}", 1)[-1]
@@ -120,6 +121,22 @@ def _iter_docx_blocks(document: Any) -> Iterable[Paragraph | Table]:
             yield Paragraph(child, document)
         elif tag == "tbl":
             yield Table(child, document)
+
+
+def _markdown_paragraph(paragraph: Paragraph) -> str:
+    """Uses the paragraph's Word style to pick a heading, list item or plain text."""
+    text = paragraph.text.strip()
+    if not text:
+        return ""
+    style = (paragraph.style.name if paragraph.style is not None else "") or ""
+    if style == "Title":
+        return f"# {text}"
+    if heading := re.match(r"Heading (\d)", style):
+        level = min(int(heading.group(1)), 6)
+        return f"{'#' * level} {text}"
+    if "List" in style:
+        return f"- {text}"
+    return text
 
 
 def extract_docx(data: bytes, title: str) -> ExtractedDocument:
@@ -130,27 +147,13 @@ def extract_docx(data: bytes, title: str) -> ExtractedDocument:
             "This Word document couldn't be opened. Save it as .docx and try again."
         ) from error
 
-    lines: list[str] = []
+    blocks: list[str] = []
     for block in _iter_docx_blocks(document):
         if isinstance(block, Table):
-            table = _markdown_table([cell.text for cell in row.cells] for row in block.rows)
-            if table:
-                lines.append(table)
-            continue
-        text = block.text.strip()
-        if not text:
-            continue
-        style = (block.style.name if block.style is not None else "") or ""
-        heading = re.match(r"Heading (\d)", style)
-        if style == "Title":
-            lines.append(f"# {text}")
-        elif heading:
-            lines.append(f"{'#' * min(int(heading.group(1)), 6)} {text}")
-        elif "List" in style:
-            lines.append(f"- {text}")
+            blocks.append(_markdown_table([cell.text for cell in row.cells] for row in block.rows))
         else:
-            lines.append(text)
-    markdown = clean_text("\n\n".join(lines))
+            blocks.append(_markdown_paragraph(block))
+    markdown = clean_text("\n\n".join(block for block in blocks if block))
     if not markdown:
         raise PermanentSyncError("This Word document doesn't contain any text.")
     return ExtractedDocument(title=title, markdown=markdown)

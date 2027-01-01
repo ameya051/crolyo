@@ -8,70 +8,12 @@ Pure logic (no I/O) so the re-index rules are easy to test:
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from ingest_worker.chunk import chunk_document, content_hash
-
-OutcomeKind = Literal["ok", "not_modified", "gone", "transient"]
-
-
-@dataclass
-class PageOutcome:
-    url: str
-    kind: OutcomeKind
-    http_status: int | None = None
-    title: str = ""
-    markdown: str = ""
-    etag: str | None = None
-    last_modified: str | None = None
-    links: list[str] = field(default_factory=list)
-
-
-@dataclass
-class Chunk:
-    page_url: str | None
-    title: str
-    content: str
-    content_hash: str
-    embedding: str | None = None
-    embedding_model: str | None = None
-    chunk_index: int = 0
-
-
-@dataclass
-class Page:
-    url: str
-    title: str | None
-    etag: str | None
-    last_modified: str | None
-    content_hash: str
-    links: list[str]
-    stale_since: datetime | None
-    last_status: int | None = None
-    # Only filled for pages loaded from the live version; a plan keeps its
-    # chunks in VersionPlan.chunks so they can be numbered across the source.
-    chunks: list[Chunk] = field(default_factory=list)
-
-
-@dataclass
-class VersionPlan:
-    pages: list[Page] = field(default_factory=list)
-    chunks: list[Chunk] = field(default_factory=list)
-    attempted: int = 0
-    transient_failures: int = 0
-    changed_pages: int = 0
-    reused_pages: int = 0
-
-    @property
-    def missing_embeddings(self) -> list[Chunk]:
-        return [chunk for chunk in self.chunks if chunk.embedding is None]
-
-    def fill_embeddings(self, chunks: list[Chunk], vectors: list[str], model: str) -> None:
-        for chunk, vector in zip(chunks, vectors, strict=True):
-            chunk.embedding = vector
-            chunk.embedding_model = model
+from ingest_worker.models import Chunk, Page, PageOutcome, VersionPlan
 
 
 def plan_version(
@@ -83,65 +25,110 @@ def plan_version(
     *,
     chunk_page_urls: bool = True,
 ) -> VersionPlan:
-    plan = VersionPlan(attempted=len(outcomes))
-
-    def add_chunks(chunks: Iterable[Chunk]) -> None:
-        for chunk in chunks:
-            embedding, model = chunk.embedding, chunk.embedding_model
-            if embedding is None or model != embedding_model:
-                embedding = embedding_cache.get(chunk.content_hash)
-                model = embedding_model if embedding else None
-            plan.chunks.append(
-                replace(chunk, embedding=embedding, embedding_model=model, chunk_index=len(plan.chunks))
-            )
-
-    def keep_previous(prev: Page, **changes: Any) -> None:
-        plan.pages.append(replace(prev, chunks=[], **changes))
-        add_chunks(prev.chunks)
-
+    """`previous` is the live version's pages by URL; `embedding_cache` maps
+    content hashes to vectors made with `embedding_model`."""
+    builder = PlanBuilder(previous, embedding_cache, embedding_model, now, chunk_page_urls=chunk_page_urls)
     for outcome in outcomes:
-        prev = previous.get(outcome.url)
+        builder.add(outcome)
+    return builder.plan
 
-        if outcome.kind == "ok":
-            new_hash = content_hash(outcome.title, outcome.markdown)
-            plan.pages.append(
-                Page(
-                    url=outcome.url,
-                    title=outcome.title or None,
-                    etag=outcome.etag,
-                    last_modified=outcome.last_modified,
-                    content_hash=new_hash,
-                    links=outcome.links,
-                    stale_since=None,
-                    last_status=outcome.http_status,
-                )
+
+class PlanBuilder:
+    """Applies the re-index rules to one page at a time, adding to `plan`."""
+
+    def __init__(
+        self,
+        previous: dict[str, Page],
+        embedding_cache: dict[str, str],
+        embedding_model: str,
+        now: datetime,
+        *,
+        chunk_page_urls: bool,
+    ) -> None:
+        self.plan = VersionPlan()
+        self._previous = previous
+        self._embedding_cache = embedding_cache
+        self._embedding_model = embedding_model
+        self._now = now
+        self._chunk_page_urls = chunk_page_urls
+
+    def add(self, outcome: PageOutcome) -> None:
+        self.plan.attempted += 1
+        previous = self._previous.get(outcome.url)
+        match outcome.kind:
+            case "ok":
+                self._add_fetched(outcome, previous)
+            case "not_modified":
+                self._add_unchanged(outcome, previous)
+            case "transient":
+                self._add_unreachable(outcome, previous)
+            case "gone":
+                pass  # leaving the page out of the plan drops it
+
+    def _add_fetched(self, outcome: PageOutcome, previous: Page | None) -> None:
+        page = Page(
+            url=outcome.url,
+            title=outcome.title or None,
+            etag=outcome.etag,
+            last_modified=outcome.last_modified,
+            content_hash=content_hash(outcome.title, outcome.markdown),
+            links=outcome.links,
+            stale_since=None,
+            last_status=outcome.http_status,
+        )
+        self.plan.pages.append(page)
+
+        if previous is not None and previous.content_hash == page.content_hash:
+            self.plan.reused_pages += 1
+            self._add_chunks(previous.chunks)
+            return
+
+        self.plan.changed_pages += 1
+        page_url = outcome.url if self._chunk_page_urls else None
+        self._add_chunks(
+            Chunk(page_url, draft.title, draft.content, draft.content_hash)
+            for draft in chunk_document(outcome.markdown, outcome.title)
+        )
+
+    def _add_unchanged(self, outcome: PageOutcome, previous: Page | None) -> None:
+        if previous is None:
+            return  # a 304 with no stored copy: there is nothing to carry over
+        self.plan.reused_pages += 1
+        self._keep_previous(
+            previous,
+            etag=outcome.etag or previous.etag,
+            last_modified=outcome.last_modified or previous.last_modified,
+            last_status=outcome.http_status,
+            stale_since=None,
+        )
+
+    def _add_unreachable(self, outcome: PageOutcome, previous: Page | None) -> None:
+        self.plan.transient_failures += 1
+        if previous is None:
+            return
+        self._keep_previous(
+            previous,
+            last_status=outcome.http_status,
+            stale_since=previous.stale_since or self._now,
+        )
+
+    def _keep_previous(self, previous: Page, **changes: Any) -> None:
+        """Carries the stored page and its chunks over, with `changes` applied to the page."""
+        self.plan.pages.append(replace(previous, chunks=[], **changes))
+        self._add_chunks(previous.chunks)
+
+    def _add_chunks(self, chunks: Iterable[Chunk]) -> None:
+        """Adds copies of the chunks, numbered across the whole source."""
+        for chunk in chunks:
+            embedding, model = self._current_embedding(chunk)
+            self.plan.chunks.append(
+                replace(chunk, embedding=embedding, embedding_model=model, chunk_index=len(self.plan.chunks))
             )
-            if prev is not None and prev.content_hash == new_hash:
-                plan.reused_pages += 1
-                add_chunks(prev.chunks)
-            else:
-                plan.changed_pages += 1
-                page_url = outcome.url if chunk_page_urls else None
-                add_chunks(
-                    Chunk(page_url, draft.title, draft.content, draft.content_hash)
-                    for draft in chunk_document(outcome.markdown, outcome.title)
-                )
 
-        elif outcome.kind == "not_modified" and prev is not None:
-            plan.reused_pages += 1
-            keep_previous(
-                prev,
-                etag=outcome.etag or prev.etag,
-                last_modified=outcome.last_modified or prev.last_modified,
-                last_status=outcome.http_status,
-                stale_since=None,
-            )
-
-        elif outcome.kind == "transient":
-            plan.transient_failures += 1
-            if prev is not None:
-                keep_previous(prev, last_status=outcome.http_status, stale_since=prev.stale_since or now)
-
-        # "gone" (and a 304 with nothing to carry over) drops the page.
-
-    return plan
+    def _current_embedding(self, chunk: Chunk) -> tuple[str | None, str | None]:
+        """The chunk's (embedding, model) if made with the current model, else a
+        cached one for the same content, else (None, None) so it gets embedded."""
+        if chunk.embedding is not None and chunk.embedding_model == self._embedding_model:
+            return chunk.embedding, chunk.embedding_model
+        cached = self._embedding_cache.get(chunk.content_hash)
+        return cached, self._embedding_model if cached else None
